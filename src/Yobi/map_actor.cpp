@@ -11,6 +11,7 @@
 #include "cg/text/Encoding.hpp"
 #include "cg/audio/LegacyAudio.hpp"
 #include "cg/network/NetworkRuntime.hpp"
+#include "cg/script/LuaRuntime.hpp"
 #include "cg/platform/MainLoop.hpp"
 #include "cg/world/SceneState.hpp"
 #include "cg/Yobi/YobiRuntime.hpp"
@@ -1164,6 +1165,8 @@ void ApplyPlayerRideReply(
 {
     YobiAction* const action = session.WorldScene().player->action;
     if (imageNo >= 0) {
+        // 本人上骑回包只有图号，同图号也可能换了骑宠。
+        script::ResetAutoBattleActionRecord(session);
         auto* const payload = action->payload.mapActor;
         if (payload->rideActor44 == nullptr) {
             YobiAction* const ride = NewYobiAction_404AE0(*action->ownerSession, 2, 0);
@@ -1196,6 +1199,7 @@ void ApplyPlayerRideReply(
     YobiAction* const ride = payload->rideActor44;
     payload->transitionProgress48 = 0;
     if (ride != nullptr) {
+        script::ResetAutoBattleActionRecord(session);
         ride->characterAction = CharacterAnimation_Stand;
         if (session.WorldScene().player->action->characterAction == CharacterAnimation_Walk) {
             payload->rideActor44->characterAction = CharacterAnimation_Walk;

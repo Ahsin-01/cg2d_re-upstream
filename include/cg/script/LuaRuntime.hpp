@@ -17,6 +17,7 @@ void AddLuaMouseWheel(session::ClientSession& session, int delta);
 int LuaProcessWinMgrChatMessage(session::ClientSession& session, std::wstring_view text);
 void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* header, char** arguments);
 void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_view packet);
+void ResetAutoBattleActionRecord(session::ClientSession& session);
 void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::string_view packet);
 
 } // namespace cg::script

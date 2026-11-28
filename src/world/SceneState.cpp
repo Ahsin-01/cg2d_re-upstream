@@ -5686,6 +5686,7 @@ void AdvancePlayerWorldMovement_46A700(session::ClientSession& session)
                 cg::yobi::YobiAction* const action = session.WorldScene().player->action;
                 if (action != nullptr) {
                     cg::yobi::BeginMapActorPhase2(action);
+                    cg::script::ResetAutoBattleActionRecord(session);
                     const std::int32_t snapshotY =
                         static_cast<std::int32_t>(session.WorldScene().map.crypt->playerSnapshotY);
                     const std::int32_t snapshotX =
@@ -9794,10 +9795,17 @@ void HandleBattleStreamReply_50D3C0(cg::network::CgConnection& connection, const
         return;
     }
     if (kind == 'P') {
+        auto& battle = connection.Owner().WorldScene().battle;
+        constexpr std::uint32_t ridingFlag = 0x10000u;
+        const bool wasRiding = (battle.playerFlags & ridingFlag) != 0;
+        const auto previousRidePet = battle.ridePet;
         static_cast<void>(std::sscanf(text + 2, "%X|%X|%X|%X|%X|%X",
-            &connection.Owner().WorldScene().battle.position, &connection.Owner().WorldScene().battle.playerFlags,
-            &connection.Owner().WorldScene().battle.skillFlags, &connection.Owner().WorldScene().battle.petSkillFlags,
-            &connection.Owner().WorldScene().battle.rebirthLevel, &connection.Owner().WorldScene().battle.ridePet));
+            &battle.position, &battle.playerFlags, &battle.skillFlags, &battle.petSkillFlags,
+            &battle.rebirthLevel, &battle.ridePet));
+        const bool isRiding = (battle.playerFlags & ridingFlag) != 0;
+        if (wasRiding != isRiding || (isRiding && previousRidePet != battle.ridePet)) {
+            cg::script::ResetAutoBattleActionRecord(connection.Owner());
+        }
         return;
     }
     if (kind == 'A') {

@@ -649,13 +649,17 @@ void InitializeAutoBattle(session::ClientSession& session) {
     lua_settop(L, top);
 }
 
-void ShutdownAutoBattle(session::ClientSession& session) {
+void ResetAutoBattleActionRecord(session::ClientSession& session) {
     auto& runtime = session.Lua();
     runtime.autoBattleRequireAction = false;
     runtime.autoBattleActionSetup = false;
     runtime.autoBattleActionCount = 0;
     runtime.autoBattleContext = {};
-    runtime.autoBattlePanel = {};
+}
+
+void ShutdownAutoBattle(session::ClientSession& session) {
+    ResetAutoBattleActionRecord(session);
+    session.Lua().autoBattlePanel = {};
 }
 
 // 实际Rg发送前记录手动动作；不占用N01的首匹配注册槽。
@@ -668,6 +672,8 @@ void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::s
         m_log_iw(L"[AutoBattle] action slot out of range: %d\n", count);
         return;
     }
+    // 骑宠变更可能发生在两条手动指令之间，第二槽须等第一槽重新录入。
+    if (count == 1 && runtime.autoBattleActionCount != 1) return;
     const auto body = packet.substr(3);
     if (body.empty()) return;
     std::array<int, 3> values{-1, -1, -1};
@@ -698,7 +704,7 @@ void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::s
     }
     runtime.autoBattleContext.actionNew[count] = action;
     runtime.autoBattleActionCount = count + 1;
-    if (runtime.autoBattleActionCount == 2) runtime.autoBattleRequireAction = true;
+    runtime.autoBattleRequireAction = runtime.autoBattleActionCount == 2;
 }
 
 void AutoBattleProc(session::ClientSession& session) {
