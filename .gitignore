@@ -1,0 +1,8 @@
+/.idea
+/build
+/doc
+/plan
+__pycache__
+tmp/
+AGENTS.md
+
