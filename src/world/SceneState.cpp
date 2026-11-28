@@ -9463,8 +9463,7 @@ void HandlePetTechniquesReply_50B0D0(cg::network::CgConnection& connection, cons
     record.techniquesD8.fill({});
     char name[256];
     char description[256];
-    std::int32_t field = 2;
-    for (;;) {
+    for (std::int32_t field = 2; ; field += 8) {
         const std::int32_t techniqueIndex =
             network::ParseDelimitedInteger_52CFA0(payload, '|', field - 1);
         if (techniqueIndex < 0) {
@@ -9485,7 +9484,6 @@ void HandlePetTechniquesReply_50B0D0(cg::network::CgConnection& connection, cons
         const std::int32_t sequence =
             network::ParseDelimitedInteger_52CFA0(payload, '|', field + 6);
         if (techniqueIndex >= kPetTechniqueSlotCount) {
-            field += 8;
             continue;
         }
         detail::PetTechniqueRecord& technique = record.techniquesD8[techniqueIndex];
@@ -9494,14 +9492,12 @@ void HandlePetTechniquesReply_50B0D0(cg::network::CgConnection& connection, cons
             technique.description.clear();
             technique.fp = 0;
             technique.used = 0;
-            // 原50B230不推进字段；不把空名称改成跳过本条或结束解析。
             continue;
         }
         technique.used = 1;
         technique.techniqueId = techniqueId;
         technique.name = cg::text::FromGbkWide(std::strlen(name) <= 24 ? name : "???");
         technique.description = cg::text::FromGbkWide(std::strlen(description) <= 96 ? description : "???");
-        field += 8;
         technique.fp = fp;
         technique.field = static_cast<std::uint16_t>(techniqueField);
         technique.target = static_cast<std::uint16_t>(target);
