@@ -1132,11 +1132,11 @@ void RefreshSessionWindow()
     gReady = true;
     VM_LIGHT_START
     auto& host = session::GetClientHost();
-    std::wstring title = L"CG2DRE | CN魔力 for CGMSV";
+    std::wstring title = L"CG2DRE | CN魔力 with CGMSV";
     if (const auto* current = host.CurrentSession()) {
         title = host.CurrentLabel();
         if (current->Disconnected()) title += L" [断线]";
-        title += L" - CG2DRE | CN魔力 for CGMSV";
+        title += L" - CG2DRE | CN魔力 with CGMSV";
     }
     const HWND window = reinterpret_cast<HWND>(gLegacyWindow);
     const bool titleChanged = title != gTitle;
