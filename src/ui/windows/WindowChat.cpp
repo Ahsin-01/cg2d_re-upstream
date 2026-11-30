@@ -1,5 +1,8 @@
 #include "cg/session/ClientSession.hpp"
+#include "cg/audio/LegacyAudio.hpp"
 #include "cg/render/Font.hpp"
+#include "cg/render/GraphicPendingQueue.hpp"
+#include "cg/platform/LegacyMouse.hpp"
 #include "../WindowRuntimeInternal.hpp"
 #include "../../world/ChatHistory.hpp"
 
@@ -123,9 +126,9 @@ static WindowElementPrototype gWindowElements570CB0[20] { // 原全局：0x00570
     {WindowElementType_EventArea, 0, 0, 0, 0, 1, {}, &WindowChat_Scroll, -1, static_cast<ElementId>(WindowChatElementId::Scroll)},
     {WindowElementType_Graphic, 7, 3, 18, 16, 1, {.graphic = &gWindowGraphic570BA0}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons)},
     {WindowElementType_Graphic, 27, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B40}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_5)},
-    {WindowElementType_Graphic, 48, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B58}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_6)},
+    {WindowElementType_Graphic, 47, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B58}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_6)},
     {WindowElementType_Graphic, 68, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B70}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_7)},
-    {WindowElementType_Graphic, 87, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B88}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_8)},
+    {WindowElementType_Graphic, 88, 3, 18, 16, 1, {.graphic = &gWindowGraphic570B88}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_8)},
     {WindowElementType_Graphic, 0, 0, 11, 14, 1, {.graphic = &gWindowGraphic570C00}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowChatElementId::Element9)},
     {WindowElementType_MouseArea, 239, 104, 11, 100, 1, {.mouseFlags = &gWindowMouseFlagsD67870}, &WindowChat_DragScroll, -1, static_cast<ElementId>(WindowChatElementId::DragScroll)},
     {WindowElementType_Graphic, 0, 0, 14, 534, 1, {.graphic = &gWindowGraphic570C18}, &WindowChat_HandleButtons, -1, static_cast<ElementId>(WindowChatElementId::HandleButtons_11)},
@@ -781,11 +784,73 @@ static std::int32_t WindowCompactChat_Update(WindowInstance& callbackWindow, con
     return 1;
 }
 
+// 聊天频道标签：57 精简栏画 88887 图档 + 居中文字；35 完整窗不画图档，文字固定在输入行起点。
+// 文字与图档同层（通道 3 / 层 0xDF），先入队图档再断开文字批、后入队文字，保证文字压在图档上面。
+static void WindowChat_DrawChannelTag(WindowInstance& window)
+{
+    auto& session = *window.ownerSession;
+    const std::int32_t channel = world::ChatChannelFilter();
+    static constexpr const wchar_t* kLabels[3] { L"综合", L"玩家", L"系统" };
+    static constexpr std::int32_t kColors[3] { 0, 9, 4 };
+    const std::int32_t textWidth = render::TextMeasure(kLabels[channel], 4);
+    const std::int32_t textHeight = render::GetFontMetrics(4).doubleHeight;
+
+    std::int32_t textX = 0;
+    std::int32_t textY = 0;
+    std::int32_t hitWidth = textWidth;
+    std::int32_t hitHeight = textHeight;
+    if (window.id == WindowId_CompactChat) {
+        render::GraphicDescriptor16 descriptor {};
+        descriptor.color = 0xFFFFFFFFu;
+        descriptor.mixFlags = render::GraphicMixFlag_OriginalPalette;
+        static_cast<void>(render::DrawGraphic3_520970(
+            window.x + 6, window.y + 1, 0xDE, 88887, 0, 1, 0, &descriptor));
+        textX = window.x + 6 + (50 - textWidth) / 2; // 用户微调：左移 1px（撤销原右移）
+        textY = window.y + 1 + (22 - textHeight) / 2;
+        hitWidth = 50;
+        hitHeight = 22;
+        // 同层绘制：断开通道 3 的文字批，文字才会排在 88887 之后入队、压在图档上。
+        static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    } else {
+        // 用窗口坐标固定位置（输入正文/光标都在 +50 之后，且打字时 context.x 会变，不能跟着动）。
+        textX = window.x + 9; // 输入起点 8 + 右移 1px
+        textY = window.y + 4; // 输入行 y+5 上移 2px 后再下移 1px
+    }
+    const std::int32_t hitLeft = textX;
+    const std::int32_t hitTop = textY;
+
+    static_cast<void>(render::DrawText2_456670(
+        static_cast<std::int16_t>(textX),
+        static_cast<std::int16_t>(textY),
+        3,
+        4,
+        static_cast<std::int8_t>(kColors[channel]),
+        kLabels[channel],
+        0));
+
+    auto* const mouseState = session.UiFrame().mouse.state.get();
+    if (mouseState == nullptr) return;
+    const std::int32_t mouseX = static_cast<std::int32_t>(mouseState->mouseX);
+    const std::int32_t mouseY = static_cast<std::int32_t>(mouseState->mouseY);
+    if (mouseX < hitLeft || mouseX >= hitLeft + hitWidth
+        || mouseY < hitTop || mouseY >= hitTop + hitHeight) {
+        return;
+    }
+    // 内置ShowTips：共享悬停文本由底栏窗口6消费显示。
+    session.UiFrame().hoverText = L"点击切换聊天频道 快捷键Tab";
+    if ((platform::ReadSessionMouseEdgeButtons(session) & platform::LegacyMouseEdge_LDown) == 0) return;
+    world::CycleChatChannelFilter();
+    static_cast<void>(cg::audio::PlaySe_52C450(session, 68, 320));
+}
+
 // CFD01：窗口35/57共用C9A96C绘制门禁与原返1，正文保持；见doc/cg2d_chat_focus_wheel_draw_spec.md。
 // 原函数：0x004A82C0。
 static std::int32_t WindowChat_Draw(WindowInstance& callbackWindow, const std::int32_t)
 {
     if (callbackWindow.ownerSession->UiFrame().inputState.chatPanelVisible != 0) {
+        if (callbackWindow.id == WindowId_Chat || callbackWindow.id == WindowId_CompactChat) {
+            WindowChat_DrawChannelTag(callbackWindow);
+        }
         WindowRuntime_DrawCurrent(callbackWindow);
     }
     return 1;
@@ -951,17 +1016,37 @@ void WindowChat_DrawHistory(session::ClientSession& session, const std::int32_t 
     for (auto& record : chatDisplay.records) {
         record.fontType = render::ResolveFontId(record.fontType);
     }
-    std::int32_t drawY = y - render::GetFontMetrics(chatDisplay.records[logIndex].fontType).doubleHeight;
+    // 底部留 2px，避免大字号（2/5/7/11 号）行贴住并轻微侵入输入栏；
+    // 锚点改为「第一条真正绘制的记录」定位，频道过滤跳过的大字不会再顶到下面。
+    static constexpr std::int32_t kChatLogBottomGap = 2;
+    std::int32_t drawY = y;
+    bool bottomAnchored = false;
     std::int32_t processedRecords = 0;
     for (;;) {
         auto& source = chatDisplay.records[logIndex];
         if (source.text.empty()) { return; }
+        const std::int32_t channelFilter = world::ChatChannelFilter();
+        if (channelFilter != 0 && source.channel != channelFilter) {
+            --logIndex;
+            ++processedRecords;
+            if (logIndex < 0) {
+                logIndex = 511;
+            }
+            if (processedRecords >= chatDisplay.count) {
+                return;
+            }
+            continue;
+        }
         const auto& contents = source.text;
         const auto rows = render::Font::split(contents, source.fontType, width);
         const std::int32_t lineCount = static_cast<std::int32_t>(rows.size());
 
         if (lineCount > 0) {
             auto& record = chatDisplay.records[logIndex];
+            if (!bottomAnchored) {
+                drawY -= render::GetFontMetrics(record.fontType).doubleHeight + kChatLogBottomGap;
+                bottomAnchored = true;
+            }
             const wchar_t* row = rows.back().c_str();
             for (std::int32_t line = 0; line < lineCount; ++line) {
                 const std::int32_t font = record.fontType;

@@ -72,7 +72,9 @@ int InitializeWindow(session::ClientSession& session)
         layoutInitialized = true;
     }
     world::CenterBattleLayoutToWindow(session);
-    const DWORD style = 0x00CA0000;
+    // 0x00CE0000 = 原 0x00CA0000（CAPTION/SYSMENU/MINIMIZEBOX）+ WS_THICKFRAME：
+    // 标题栏与边框仍由本文件自绘，额外允许系统拖边缩放。
+    const DWORD style = 0x00CE0000;
     RECT rect;
     SetWindowedDesktopColor();
     SetRect(&rect, 0, 0, gWindowWidth, gWindowHeight);
@@ -130,7 +132,7 @@ struct Command {
     std::uint64_t id = 0;
     bool operator==(const Command&) const = default;
 };
-enum class Button { None, Session, CloseSession, New, Previous, Next, Minimize, Close };
+enum class Button { None, Session, CloseSession, New, Previous, Next, RestoreSize, Shrink, Enlarge, Minimize, Maximize, Close };
 struct FrameTarget {
     Button button = Button::None;
     std::uint64_t id = 0;
@@ -151,6 +153,13 @@ static UINT gConsumedMouseUps = 0;
 static std::deque<Command> gCommands;
 static std::vector<session::ClientHost::MenuEntry> gEntries;
 static std::wstring gTitle; // 不以字面量静态填充SSO缓冲区，避免VM自动字符串处理将对象地址当作文本重定向。
+static bool gWindowMaximized = false; // 自绘标题栏的最大化状态；尺寸由 ToggleMaximize 维护。
+static RECT gWindowRestoreRect {};    // 最大化前的窗口位置/尺寸。
+static std::int32_t gResizeDirection = 0; // HTLEFT..HTBOTTOMRIGHT：手动拖边缩放方向。
+static POINT gResizeStart {};             // 拖边起点（屏幕坐标）。
+static RECT gResizeRect {};               // 拖边起始窗口矩形。
+static int gResizeMinWidth = 0;           // 拖边最小外框宽（320x240 客户区）。
+static int gResizeMinHeight = 0;
 static std::size_t gFirstTab = 0;
 static std::uint64_t gCurrentTab = 0;
 static std::uint64_t gEntriesRefreshTick = 0; // 会话显示快照的毫秒刷新基线。
@@ -178,6 +187,10 @@ struct FrameLayout {
     RECT previous;
     RECT next;
     RECT minimize;
+    RECT maximize;
+    RECT restoreSize;
+    RECT shrink;
+    RECT enlarge;
     RECT close;
     UINT dpi;
     int border;
@@ -199,20 +212,33 @@ static FrameLayout Layout(HWND window) noexcept
     const int buttonWidth = Scale(44, value.dpi);
     value.title = {value.border, top, width - value.border, top + height};
     value.close = {width - value.border - buttonWidth, top, width - value.border, top + height};
-    value.minimize = value.close;
+    value.maximize = value.close;
+    OffsetRect(&value.maximize, -buttonWidth, 0);
+    value.minimize = value.maximize;
     OffsetRect(&value.minimize, -buttonWidth, 0);
-    const int toolWidth = Scale(28, value.dpi);
-    value.next = {value.minimize.left - toolWidth, top, value.minimize.left, top + height};
+    // 左侧工具键：< > ↻ 小 槽宽 30px；“大”与 ¯ 的中心间距固定 44px（同 ¯ □ X）。
+    const int compactWidth = Scale(30, value.dpi);
+    value.enlarge = value.minimize;
+    OffsetRect(&value.enlarge, -buttonWidth, 0);
+    value.shrink = value.enlarge;
+    OffsetRect(&value.shrink, -compactWidth, 0);
+    value.restoreSize = value.shrink;
+    OffsetRect(&value.restoreSize, -compactWidth, 0);
+    value.next = value.restoreSize;
+    OffsetRect(&value.next, -compactWidth, 0);
     value.previous = value.next;
-    OffsetRect(&value.previous, -toolWidth, 0);
+    OffsetRect(&value.previous, -compactWidth, 0);
+    const int toolWidth = Scale(28, value.dpi);
     const int iconSize = Scale(18, value.dpi);
     const int iconTop = top + (height - iconSize) / 2;
     value.icon = {value.border + Scale(10, value.dpi), iconTop,
         value.border + Scale(10, value.dpi) + iconSize, iconTop + iconSize};
     const LONG left = value.icon.right + Scale(8, value.dpi);
     const LONG available = std::max<LONG>(1, value.previous.left - Scale(24 + 28, value.dpi) - left);
-    value.capacity = std::min<std::size_t>(5, available);
-    value.tabWidth = available / static_cast<LONG>(value.capacity);
+    // 标签页固定 200px 宽，不随窗口缩放变化；可见数量按剩余空间计算（最多 5 个）。
+    value.tabWidth = Scale(200, value.dpi);
+    value.capacity = std::max<std::size_t>(1,
+        std::min<std::size_t>(5, static_cast<std::size_t>(available / std::max<LONG>(1, value.tabWidth))));
     value.first = (gFirstTab / value.capacity) * value.capacity;
     if (!gEntries.empty() && value.first >= gEntries.size()) {
         value.first = ((gEntries.size() - 1) / value.capacity) * value.capacity;
@@ -241,13 +267,20 @@ static const RECT& ButtonRect(const FrameLayout& layout, const Button button) no
     case Button::Previous: return layout.previous;
     case Button::Next: return layout.next;
     case Button::Minimize: return layout.minimize;
+    case Button::Maximize: return layout.maximize;
+    case Button::RestoreSize: return layout.restoreSize;
+    case Button::Shrink: return layout.shrink;
+    case Button::Enlarge: return layout.enlarge;
     default: return layout.close;
     }
 }
 
 static bool ButtonEnabled(const FrameLayout& layout, const Button button) noexcept
 {
-    if (button == Button::Close || button == Button::Minimize) return true;
+    if (button == Button::Close || button == Button::Minimize || button == Button::Maximize
+        || button == Button::RestoreSize || button == Button::Shrink || button == Button::Enlarge) {
+        return true;
+    }
     if (!gReady) return false;
     if (button == Button::Previous) return layout.first != 0;
     if (button == Button::Next) return layout.first + layout.count < gEntries.size();
@@ -322,7 +355,26 @@ static bool Symbol(SDL_Renderer* renderer, const RECT& rectangle, Button button,
         return line(x - radius, y - radius, x + radius, y + radius)
             && line(x - radius, y + radius, x + radius, y - radius);
     } else if (button == Button::Minimize) {
-        return line(x - radius, y + 2, x + radius, y + 2);
+        // ¯：横条上移（此前确认过的位置）
+        return line(x - radius, y - 4, x + radius, y - 4);
+    } else if (button == Button::Maximize) {
+        const int half = radius + 1;
+        const int offset = std::max(2, Scale(2, dpi));
+        if (!gWindowMaximized) {
+            return line(x - half, y - half, x + half, y - half)
+                && line(x + half, y - half, x + half, y + half)
+                && line(x + half, y + half, x - half, y + half)
+                && line(x - half, y + half, x - half, y - half);
+        }
+        // 还原态：两个叠放方框。
+        return line(x - half + offset, y - half - offset, x + half, y - half - offset)
+            && line(x + half, y - half - offset, x + half, y + half - offset)
+            && line(x + half, y + half - offset, x - half + offset, y + half - offset)
+            && line(x - half + offset, y + half - offset, x - half + offset, y - half - offset)
+            && line(x - half - offset, y - half + offset, x + half - offset, y - half + offset)
+            && line(x + half - offset, y - half + offset, x + half - offset, y + half + offset)
+            && line(x + half - offset, y + half + offset, x - half - offset, y + half + offset)
+            && line(x - half - offset, y + half + offset, x - half - offset, y - half + offset);
     } else if (button == Button::New) {
         return line(x - radius, y, x + radius, y) && line(x, y - radius, x, y + radius);
     } else if (button == Button::Previous || button == Button::Next) {
@@ -335,7 +387,8 @@ static bool Symbol(SDL_Renderer* renderer, const RECT& rectangle, Button button,
 
 static FrameTarget HitButton(const FrameLayout& layout, const POINT point) noexcept
 {
-    for (const auto button : {Button::Close, Button::Minimize, Button::Next, Button::Previous, Button::New}) {
+    for (const auto button : {Button::Close, Button::Maximize, Button::Minimize, Button::Enlarge,
+             Button::Shrink, Button::RestoreSize, Button::Next, Button::Previous, Button::New}) {
         if (PtInRect(&ButtonRect(layout, button), point)) return {button, 0};
     }
     for (std::size_t index = 0; index < layout.count; ++index) {
@@ -363,6 +416,87 @@ static void PaintFrame(HWND window) noexcept
 {
     ++gCaptionRevision;
     if (!IsIconic(window)) gWindowRepaintPending = true;
+}
+
+// 最大化/还原：铺满当前显示器工作区；还原回到最大化前的窗口位置与尺寸。
+static void ToggleMaximize(HWND window)
+{
+    if (!gWindowMaximized) {
+        RECT current {};
+        MONITORINFO monitor {};
+        monitor.cbSize = sizeof(monitor);
+        if (!GetWindowRect(window, &current)
+            || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) return;
+        gWindowRestoreRect = current;
+        const RECT& work = monitor.rcWork;
+        gWindowMaximized = true;
+        SetWindowPos(window, HWND_TOP, work.left, work.top, work.right - work.left,
+            work.bottom - work.top, SWP_NOZORDER | SWP_SHOWWINDOW);
+    } else {
+        RECT target = gWindowRestoreRect;
+        if (target.right - target.left < 320 || target.bottom - target.top < 240) {
+            SetRect(&target, 0, 0, gWindowWidth, gWindowHeight);
+            AdjustSessionWindowRect(target, WindowDpi(window));
+            target.right -= target.left;
+            target.bottom -= target.top;
+            target.left = 0;
+            target.top = 0;
+        }
+        gWindowMaximized = false;
+        SetWindowPos(window, nullptr, target.left, target.top, target.right - target.left,
+            target.bottom - target.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    PaintFrame(window);
+}
+
+// 恢复启动时的窗口尺寸（只恢复大小，保持当前位置）。
+static void RestoreStartupSize(HWND window)
+{
+    RECT current {};
+    if (!GetWindowRect(window, &current)) return;
+    RECT rect {0, 0, gWindowWidth, gWindowHeight};
+    AdjustSessionWindowRect(rect, WindowDpi(window));
+    gWindowMaximized = false;
+    SetWindowPos(window, nullptr, current.left, current.top, rect.right - rect.left,
+        rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    PaintFrame(window);
+}
+
+// 等比例缩放窗口：每次 1%，最小 320x240 客户区。
+static void ScaleWindow(HWND window, const double factor)
+{
+    if (gWindowMaximized) ToggleMaximize(window);
+    RECT rect {};
+    if (!GetWindowRect(window, &rect)) return;
+    RECT minimum {0, 0, 320, 240};
+    AdjustSessionWindowRect(minimum, WindowDpi(window));
+    const int minWidth = minimum.right - minimum.left;
+    const int minHeight = minimum.bottom - minimum.top;
+    const int width = std::max(minWidth, static_cast<int>((rect.right - rect.left) * factor));
+    const int height = std::max(minHeight, static_cast<int>((rect.bottom - rect.top) * factor));
+    SetWindowPos(window, nullptr, rect.left, rect.top, width, height,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    PaintFrame(window);
+}
+
+// 真实字体渲染的按钮字符；其余按钮仍用矢量图标。
+static const wchar_t* GlyphText(const Button button) noexcept
+{
+    switch (button) {
+    case Button::RestoreSize: return L"↻";
+    case Button::Shrink: return L"小";
+    case Button::Enlarge: return L"大";
+    default: return nullptr;
+    }
+}
+
+static bool DrawButtonIcon(SDL_Renderer* renderer, SessionCaptionAssets& assets, const RECT& rect,
+    const Button button, const COLORREF color, const UINT dpi)
+{
+    if (const wchar_t* text = GlyphText(button)) {
+        return assets.DrawGlyph(renderer, text, rect, dpi, color);
+    }
+    return Symbol(renderer, rect, button, color, dpi);
 }
 
 static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAssets& assets)
@@ -409,14 +543,16 @@ static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAsset
         if (!SDL_SetTextureColorMod(cached.texture.get(), GetRValue(tint), GetGValue(tint), GetBValue(tint))
             || !SDL_RenderTexture(renderer, cached.texture.get(), &source, &dest)) return false;
     }
-    for (const auto button : {Button::New, Button::Previous, Button::Next, Button::Minimize, Button::Close}) {
+    for (const auto button : {Button::New, Button::Previous, Button::Next, Button::RestoreSize,
+             Button::Shrink, Button::Enlarge, Button::Minimize, Button::Maximize, Button::Close}) {
         const RECT& rect = ButtonRect(layout, button);
         const FrameTarget targetButton {button, 0};
         const bool enabled = ButtonEnabled(layout, button);
         if (enabled && (gHovered == targetButton || gPressed == targetButton)) {
             if (!Fill(renderer, rect, button == Button::Close ? RGB(190, 48, 59) : RGB(56, 61, 66))) return false;
         }
-        if (!Symbol(renderer, rect, button, enabled ? textColor : RGB(94, 99, 104), layout.dpi)) return false;
+        if (!DrawButtonIcon(renderer, assets, rect, button, enabled ? textColor : RGB(94, 99, 104),
+                layout.dpi)) return false;
     }
     return assets.DrawIconTexture(renderer, reinterpret_cast<HMODULE>(gInstance), layout.icon);
 }
@@ -477,6 +613,10 @@ static void ShowTooltip(HWND window, const POINT point)
     else if (gHovered.button == Button::Previous) text = L"上一页";
     else if (gHovered.button == Button::Next) text = L"下一页";
     else if (gHovered.button == Button::Minimize) text = L"最小化";
+    else if (gHovered.button == Button::RestoreSize) text = L"窗口恢复启动时的原始比例";
+    else if (gHovered.button == Button::Shrink) text = L"等比例缩小窗口 快捷键Ctrl+滚轮↓";
+    else if (gHovered.button == Button::Enlarge) text = L"等比例放大窗口 快捷键Ctrl+滚轮↑";
+    else if (gHovered.button == Button::Maximize) text = gWindowMaximized ? L"还原" : L"最大化";
     else if (gHovered.button == Button::Close) text = L"退出程序";
     if (text.empty()) {
         HideTooltip();
@@ -652,23 +792,36 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         const FrameTarget target = HitButton(layout, point);
         if (target.button == Button::Close) result = HTCLOSE;
         else if (target.button == Button::Minimize) result = HTMINBUTTON;
+        else if (target.button == Button::Maximize) result = HTMAXBUTTON;
         else if (target.button != Button::None) result = HTMENU;
         else if (PtInRect(&layout.icon, point)) result = HTSYSMENU;
-        else if (PtInRect(&layout.title, point)) result = HTCAPTION;
         else {
             const LONG width = layout.window.right - layout.window.left;
             const LONG height = layout.window.bottom - layout.window.top;
-            result = point.x < layout.border || point.x >= width - layout.border
-                || point.y < layout.title.bottom || point.y >= height - layout.border ? HTBORDER : HTCLIENT;
+            const LONG band = std::max(2, Scale(10, layout.dpi)); // 向内 10px（按 DPI 缩放）
+            const bool left = point.x < band;
+            const bool right = point.x >= width - band;
+            const bool top = point.y < band;
+            const bool bottom = point.y >= height - band;
+            // 最大化时不给边缘缩放，避免把铺满工作区的窗口拖变形。
+            if (!gWindowMaximized && top && left) result = HTTOPLEFT;
+            else if (!gWindowMaximized && top && right) result = HTTOPRIGHT;
+            else if (!gWindowMaximized && bottom && left) result = HTBOTTOMLEFT;
+            else if (!gWindowMaximized && bottom && right) result = HTBOTTOMRIGHT;
+            else if (!gWindowMaximized && left) result = HTLEFT;
+            else if (!gWindowMaximized && right) result = HTRIGHT;
+            else if (!gWindowMaximized && top) result = HTTOP;
+            else if (!gWindowMaximized && bottom) result = HTBOTTOM;
+            else if (PtInRect(&layout.title, point)) result = HTCAPTION;
+            else result = HTCLIENT;
         }
         return true;
     }
     case WM_GETMINMAXINFO: {
-        RECT rectangle {0, 0, gWindowWidth, gWindowHeight};
+        RECT rectangle {0, 0, 320, 240};
         AdjustSessionWindowRect(rectangle, WindowDpi(window));
         auto& limits = *reinterpret_cast<MINMAXINFO*>(lParam);
         limits.ptMinTrackSize = {rectangle.right - rectangle.left, rectangle.bottom - rectangle.top};
-        limits.ptMaxTrackSize = limits.ptMinTrackSize;
         return true;
     }
     case WM_DPICHANGED: {
@@ -718,6 +871,9 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         return true;
     case WM_NCLBUTTONDBLCLK:
         if (wParam == HTCAPTION) {
+            // 双击标题栏最大化/还原（原 DLL 行为）。
+            HideTooltip();
+            ToggleMaximize(window);
             gConsumedMouseUps |= 1u;
             return true;
         }
@@ -729,13 +885,31 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         gDragStart = point;
         point.x -= layout.window.left;
         point.y -= layout.window.top;
+        // 引擎窗口不吃系统自带缩放，这里自己接管四边/四角拖动（原 DLL 同款）。
         gPressed = HitButton(layout, point);
+        if (gPressed.button == Button::None && wParam >= HTLEFT && wParam <= HTBOTTOMRIGHT
+            && !gWindowMaximized) {
+            gResizeDirection = static_cast<std::int32_t>(wParam);
+            GetCursorPos(&gResizeStart);
+            GetWindowRect(window, &gResizeRect);
+            RECT minimum {0, 0, 320, 240};
+            AdjustSessionWindowRect(minimum, layout.dpi);
+            gResizeMinWidth = minimum.right - minimum.left;
+            gResizeMinHeight = minimum.bottom - minimum.top;
+            SetCapture(window);
+            SetSystemCursorVisible(true);
+            return true;
+        }
         if (gPressed.button != Button::None && !ButtonEnabled(layout, gPressed.button)) {
             gPressed = {};
             gConsumedMouseUps |= 1u;
             return true;
         }
         if (gPressed.button != Button::None || wParam == HTCAPTION) {
+            if (gPressed.button == Button::None && gWindowMaximized) {
+                // 最大化状态单击标题栏不拖动，避免误触还原；需要移动请先点还原。
+                return true;
+            }
             gDragging = gPressed.button == Button::None;
             gDragWindow = layout.window;
             SetCapture(window);
@@ -746,6 +920,41 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         return false;
     }
     case WM_MOUSEMOVE:
+        if (gResizeDirection != 0) {
+            POINT point {};
+            GetCursorPos(&point);
+            const int dx = point.x - gResizeStart.x;
+            const int dy = point.y - gResizeStart.y;
+            RECT rect = gResizeRect;
+            if (gResizeDirection == HTLEFT || gResizeDirection == HTTOPLEFT
+                || gResizeDirection == HTBOTTOMLEFT) rect.left += dx;
+            if (gResizeDirection == HTRIGHT || gResizeDirection == HTTOPRIGHT
+                || gResizeDirection == HTBOTTOMRIGHT) rect.right += dx;
+            if (gResizeDirection == HTTOP || gResizeDirection == HTTOPLEFT
+                || gResizeDirection == HTTOPRIGHT) rect.top += dy;
+            if (gResizeDirection == HTBOTTOM || gResizeDirection == HTBOTTOMLEFT
+                || gResizeDirection == HTBOTTOMRIGHT) rect.bottom += dy;
+            if (rect.right - rect.left < gResizeMinWidth) {
+                if (gResizeDirection == HTLEFT || gResizeDirection == HTTOPLEFT
+                    || gResizeDirection == HTBOTTOMLEFT) {
+                    rect.left = rect.right - gResizeMinWidth;
+                } else {
+                    rect.right = rect.left + gResizeMinWidth;
+                }
+            }
+            if (rect.bottom - rect.top < gResizeMinHeight) {
+                if (gResizeDirection == HTTOP || gResizeDirection == HTTOPLEFT
+                    || gResizeDirection == HTTOPRIGHT) {
+                    rect.top = rect.bottom - gResizeMinHeight;
+                } else {
+                    rect.bottom = rect.top + gResizeMinHeight;
+                }
+            }
+            SetWindowPos(window, nullptr, rect.left, rect.top, rect.right - rect.left,
+                rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            PaintFrame(window);
+            return true;
+        }
         if (gDragging || gPressed.button != Button::None) {
             POINT point {};
             GetCursorPos(&point);
@@ -768,6 +977,12 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         return false;
     case WM_LBUTTONUP:
     case WM_NCLBUTTONUP:
+        if (gResizeDirection != 0) {
+            gResizeDirection = 0;
+            if (GetCapture() == window) ReleaseCapture();
+            PaintFrame(window);
+            return true;
+        }
         if (gDragging || gPressed.button != Button::None || (gConsumedMouseUps & 1u) != 0) {
             const FrameTarget pressed = gPressed;
             const bool dragging = gDragging;
@@ -791,6 +1006,10 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
                 case Button::Next: ChangeTabPage(window, true); break;
                 case Button::Close: PostMessageW(window, WM_SYSCOMMAND, SC_CLOSE, 0); break;
                 case Button::Minimize: PostMessageW(window, WM_SYSCOMMAND, SC_MINIMIZE, 0); break;
+                case Button::RestoreSize: RestoreStartupSize(window); break;
+                case Button::Shrink: ScaleWindow(window, 0.99); break;
+                case Button::Enlarge: ScaleWindow(window, 1.01); break;
+                case Button::Maximize: ToggleMaximize(window); break;
                 default: break;
                 }
             }
@@ -821,9 +1040,21 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         if (gPressed.button != Button::None || gDragging) gConsumedMouseUps |= 1u;
         gPressed = {};
         gDragging = false;
+        gResizeDirection = 0;
         PaintFrame(window);
         return false;
     case WM_SETCURSOR:
+        if (gResizeDirection != 0) {
+            // 拖边过程中保持缩放光标，别被游戏手形光标盖掉。
+            const char* name = IDC_SIZENESW;
+            if (gResizeDirection == HTLEFT || gResizeDirection == HTRIGHT) name = IDC_SIZEWE;
+            else if (gResizeDirection == HTTOP || gResizeDirection == HTBOTTOM) name = IDC_SIZENS;
+            else if (gResizeDirection == HTTOPLEFT || gResizeDirection == HTBOTTOMRIGHT) name = IDC_SIZENWSE;
+            SetSystemCursorVisible(true);
+            SetCursor(LoadCursorA(nullptr, name));
+            result = TRUE;
+            return true;
+        }
         if (gDragging || gPressed.button != Button::None) {
             SetSystemCursorVisible(true);
             SetCursor(LoadCursorA(nullptr, IDC_ARROW));
@@ -832,6 +1063,18 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
         }
         return false;
     case WM_MOUSEWHEEL: {
+        // Ctrl+滚轮：等比例缩放窗口（上滚放大、下滚缩小）。
+        if ((GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+            const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            if (delta > 0) {
+                ScaleWindow(window, 1.01);
+                return true;
+            }
+            if (delta < 0) {
+                ScaleWindow(window, 0.99);
+                return true;
+            }
+        }
         const FrameLayout layout = Layout(window);
         POINT point = ScreenPoint(lParam);
         point.x -= layout.window.left;
@@ -889,12 +1132,11 @@ void RefreshSessionWindow()
     gReady = true;
     VM_LIGHT_START
     auto& host = session::GetClientHost();
-    std::wstring title = L"CG2D RE\0\0\0\0\0\0\0\0";
+    std::wstring title = L"CG2DRE | CN魔力 for CGMSV";
     if (const auto* current = host.CurrentSession()) {
-        title += L" - \0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-        title += host.CurrentLabel();
-        if (current->Disconnected()) title += L" [断线]\0\0\0\0\0\0\0\0";
-        title += L" // 开启者，你今天爆揍一顿小吸兽了吗？\0\0\0\0\0\0\0\0";
+        title = host.CurrentLabel();
+        if (current->Disconnected()) title += L" [断线]";
+        title += L" - CG2DRE | CN魔力 for CGMSV";
     }
     const HWND window = reinterpret_cast<HWND>(gLegacyWindow);
     const bool titleChanged = title != gTitle;

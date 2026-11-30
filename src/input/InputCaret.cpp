@@ -15,15 +15,19 @@ namespace cg::input {
 // 原 CP950 A2 78「│」按用户要求改用单字节 ASCII「|」，绘制按单字节宽度居中。
 static inline constexpr wchar_t kCaretText[] = L"|";
 
+// 聊天输入光标按需求整体右移 50px（正文同步右移同一值）。
+static inline constexpr std::int32_t kChatCaretOffsetX = 50;
+
 static void DrawBasicCaret(session::ClientSession& session)
 {
+    auto& inputs = session.UiFrame().native.inputs;
     input::InputContext* const context = session.UiFrame().inputState.currentContext;
     const std::int32_t color = context->color;
     const std::int32_t fontType = render::ResolveFontId(context->fontType);
     const std::int8_t renderMode = static_cast<std::int8_t>(
         static_cast<std::uint8_t>(context->renderMode) + 1U);
     const std::int32_t y = context->y;
-    const std::int32_t x = context->x;
+    const std::int32_t x = context->x + (context == &inputs.chat ? kChatCaretOffsetX : 0);
     const std::int32_t halfCaretWidth =
         render::GetFontMetrics(fontType).sWidth
         / 2;
@@ -63,7 +67,9 @@ static void DrawImeCaret(session::ClientSession& session)
     const std::int32_t halfCaretWidth =
         render::GetFontMetrics(postMeasureFontType).sWidth
         / 2;
-    const std::int32_t drawX = measuredWidth + (postMeasureX - halfCaretWidth);
+    const std::int32_t chatOffset =
+        postMeasureContext == &session.UiFrame().native.inputs.chat ? kChatCaretOffsetX : 0;
+    const std::int32_t drawX = measuredWidth + (postMeasureX - halfCaretWidth) + chatOffset;
     static_cast<void>(render::DrawText2_456670(
         static_cast<std::int16_t>(drawX),
         static_cast<std::int16_t>(y),

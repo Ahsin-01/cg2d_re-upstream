@@ -15,6 +15,26 @@
 
 namespace cg::yobi {
 
+// 服务端用 nsY 称号字段标记「正在跑步」的角色：绘制取动画时强制奔跑，避免任何步进逻辑把它刷回走路。
+static bool IsMapActorMarkedRunning(const YobiAction* const action)
+{
+    if (action == nullptr || action->ownerSession == nullptr) {
+        return false;
+    }
+    auto* const payload = action->payload.mapActor;
+    if (payload == nullptr || action->ownerSession->WorldScene().objects == nullptr) {
+        return false;
+    }
+    if (action->movementActive_272 == 0) {
+        return false;
+    }
+    const auto& objects = *action->ownerSession->WorldScene().objects;
+    if (payload->index < 0 || static_cast<std::size_t>(payload->index) >= objects.size()) {
+        return false;
+    }
+    return objects[static_cast<std::size_t>(payload->index)].title65 == L"跑步中...";
+}
+
 namespace detail {
 
 // Yobi帧驱动按动画资源记录位发布动作属性，保持原失败返回。
@@ -220,6 +240,10 @@ std::int32_t PlayFrame_517DA0(
     if (action == nullptr || action->hidden == 1) {
         return AnimationFrameResult_Continue;
     }
+    // 跑步标记：动作块选择用的是成员 characterAction（见下方 list[..].action 比较），必须写回成员。
+    if (IsMapActorMarkedRunning(action)) {
+        action->characterAction = CharacterAnimation_Run;
+    }
     const std::int32_t characterAction = action->characterAction;
     action->playRevert = stopAtEnd;
     std::int32_t imageNo;
@@ -295,6 +319,15 @@ std::int32_t PlayFrame_517DA0(
             break;
         }
     }
+    // 动画里没有跑步块时回退走路，避免角色消失。
+    if (selectedIndex >= count && action->characterAction == CharacterAnimation_Run) {
+        for (selectedIndex = 0; selectedIndex < count; ++selectedIndex) {
+            if (direction == static_cast<std::uint16_t>(list[selectedIndex].direction)
+                && static_cast<std::uint16_t>(list[selectedIndex].action) == CharacterAnimation_Walk) {
+                break;
+            }
+        }
+    }
     if (selectedIndex >= count) {
         return AnimationFrameResult_StoppedOrUnavailable;
     }
@@ -353,6 +386,9 @@ std::int32_t AdvanceYobiAnimationFrame_517880(
 {
     if (action == nullptr || action->hidden == 1) {
         return AnimationFrameResult_Continue;
+    }
+    if (IsMapActorMarkedRunning(action)) {
+        action->characterAction = CharacterAnimation_Run;
     }
     const std::int32_t characterAction = action->characterAction;
     action->playRevert = stopAtEnd;
@@ -431,6 +467,24 @@ std::int32_t AdvanceYobiAnimationFrame_517880(
         if (direction == static_cast<std::uint16_t>(list[selectedIndex].direction)
             && static_cast<std::uint16_t>(list[selectedIndex].action) == action->characterAction) {
             break;
+        }
+    }
+    // 动画里没有跑步块时回退走路，避免角色消失。
+    if (selectedIndex >= count && action->characterAction == CharacterAnimation_Run) {
+        for (selectedIndex = 0; selectedIndex < count; ++selectedIndex) {
+            if (direction == static_cast<std::uint16_t>(list[selectedIndex].direction)
+                && static_cast<std::uint16_t>(list[selectedIndex].action) == CharacterAnimation_Walk) {
+                break;
+            }
+        }
+    }
+    // 骑乘时人物动作为Sit，装备/头饰图普遍没有坐姿块，回退站姿避免挂件整体消失。
+    if (selectedIndex >= count && action->characterAction == CharacterAnimation_Sit) {
+        for (selectedIndex = 0; selectedIndex < count; ++selectedIndex) {
+            if (direction == static_cast<std::uint16_t>(list[selectedIndex].direction)
+                && static_cast<std::uint16_t>(list[selectedIndex].action) == CharacterAnimation_Stand) {
+                break;
+            }
         }
     }
     if (selectedIndex >= count) {

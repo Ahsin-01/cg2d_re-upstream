@@ -7,10 +7,12 @@
 #include <wrl/client.h>
 #include <SDL3/SDL_render.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,6 +37,8 @@ struct SessionCaptionAssets {
         Texture texture;
     };
     std::vector<Label> labels; // 以本页可见位置索引，不按累计会话数增长。
+    // 标题栏按钮字符（¯ ↻ 小 大）用真实字体渲染，按“字符+尺寸+DPI”缓存。
+    std::vector<Label> glyphs;
     Texture icon;
     int iconSize = 0;
 
@@ -90,9 +94,13 @@ struct SessionCaptionAssets {
                 && SUCCEEDED(format->SetTrimming(&trim, ellipsis.Get()));
         }
 
-        Texture MakeLabel(SDL_Renderer* renderer, const std::wstring& text, int width, int height, UINT dpi)
+        Texture MakeLabel(SDL_Renderer* renderer, const std::wstring& text, int width, int height, UINT dpi,
+            const bool centered = false)
         {
             if (!Prepare(dpi) || text.size() > std::numeric_limits<UINT32>::max()) return {};
+            // 会话标题左对齐；按钮字符水平居中。
+            if (FAILED(format->SetTextAlignment(
+                    centered ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING))) return {};
             ComPtr<IDWriteTextLayout> layout;
             ComPtr<IWICBitmap> bitmap;
             ComPtr<ID2D1RenderTarget> target;
@@ -127,6 +135,40 @@ struct SessionCaptionAssets {
             return texture;
         }
     };
+
+    // 用系统消息字体渲染按钮字符（¯ ↻ 小 大），按字符+尺寸+DPI 缓存纹理。
+    bool DrawGlyph(SDL_Renderer* renderer, const std::wstring_view text, const RECT& rect, const UINT dpi,
+        const COLORREF color)
+    {
+        const int width = rect.right - rect.left;
+        const int height = rect.bottom - rect.top;
+        if (width <= 0 || height <= 0) return false;
+        Label* found = nullptr;
+        for (auto& label : glyphs) {
+            if (label.dpi == dpi && label.width == width && label.height == height
+                && label.text.size() == text.size()
+                && std::equal(text.begin(), text.end(), label.text.begin())) {
+                found = &label;
+                break;
+            }
+        }
+        if (found == nullptr) {
+            TextRasterizer rasterizer;
+            Label fresh;
+            fresh.text.assign(text);
+            fresh.width = width;
+            fresh.height = height;
+            fresh.dpi = dpi;
+            fresh.texture = rasterizer.MakeLabel(renderer, fresh.text, width, height, dpi, true);
+            if (!fresh.texture) return false;
+            glyphs.push_back(std::move(fresh));
+            found = &glyphs.back();
+        }
+        if (!SDL_SetTextureColorMod(found->texture.get(), GetRValue(color), GetGValue(color),
+                GetBValue(color))) return false;
+        const SDL_FRect destination {float(rect.left), float(rect.top), float(width), float(height)};
+        return SDL_RenderTexture(renderer, found->texture.get(), nullptr, &destination);
+    }
 
     // EXE 的图标组 1 与任务栏同源；当前 app.ico 各尺寸子项都是 PNG，无需 HICON/DC。
     bool DrawIconTexture(SDL_Renderer* renderer, HMODULE module, const RECT& rect)

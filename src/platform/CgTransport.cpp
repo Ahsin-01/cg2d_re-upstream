@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <mutex>
@@ -163,33 +164,63 @@ struct CgTransport::Impl {
         }
     }
 
+    // 只容忍网络类瞬时错误；RST、FIN、WSAECONNABORTED等确定失效的错误仍立即断线。
+    static bool IsTransientNetworkError(const int error) noexcept
+    {
+        switch (error) {
+        case WSAENETRESET:
+        case WSAETIMEDOUT:
+        case WSAENOBUFS:
+        case WSAEINTR:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     void Transfer(const Request& request, SOCKET socket, WSAEVENT event)
     {
         bool peerClosing = false;
         int closeError = 0;
+        int transientErrors = 0;         // 连续瞬时错误计数，收到数据即清零。
+        std::uint64_t transientFirst = 0; // 本轮首次瞬时错误时间，用于2000ms上限。
         const WSAEVENT events[] {control.value, event};
         for (;;) {
             if (Cancelled(request.id)) return;
             // 每轮最多消费初始容量；每次系统调用前重查取消/代次/门禁。
             for (std::size_t budget = kReceiveQueueCapacity; budget != 0;) {
-                std::lock_guard lock(mutex);
-                if (stopping || cancelled || status.id != request.id) return;
-                if (!ioEnabled || receiveLength == receiveBytes.size()) break;
-                const auto capacity = (std::min)(budget, receiveBytes.size() - receiveLength);
-                const int count = recv(socket, reinterpret_cast<char*>(receiveBytes.data() + receiveLength),
-                    static_cast<int>(capacity), 0);
-                if (count > 0) {
-                    receiveLength += static_cast<std::size_t>(count);
-                    budget -= static_cast<std::size_t>(count);
-                    continue;
+                bool backoff = false;
+                {
+                    std::lock_guard lock(mutex);
+                    if (stopping || cancelled || status.id != request.id) return;
+                    if (!ioEnabled || receiveLength == receiveBytes.size()) break;
+                    const auto capacity = (std::min)(budget, receiveBytes.size() - receiveLength);
+                    const int count = recv(socket, reinterpret_cast<char*>(receiveBytes.data() + receiveLength),
+                        static_cast<int>(capacity), 0);
+                    if (count > 0) {
+                        receiveLength += static_cast<std::size_t>(count);
+                        budget -= static_cast<std::size_t>(count);
+                        transientErrors = 0;
+                        continue;
+                    }
+                    const int error = count == 0 ? closeError : WSAGetLastError();
+                    if (count < 0 && error == WSAEWOULDBLOCK && !peerClosing) break;
+                    // 瞬时网络错误容忍：连续3次或累计2000ms才断线，期间保持连接继续重试。
+                    if (count < 0 && !peerClosing && IsTransientNetworkError(error)) {
+                        const std::uint64_t now = ReadTickCount64();
+                        if (transientErrors == 0) transientFirst = now;
+                        if (++transientErrors < 3 && now - transientFirst < 2000) backoff = true;
+                    }
+                    if (!backoff) {
+                        status.error = error == WSAEWOULDBLOCK ? closeError : error;
+                        status.phase = ConnectionPhase::Receive;
+                        status.state = status.error ? ConnectionState::Failed : ConnectionState::Closed;
+                        sendLength = 0;
+                        return; // 已接收字节留在队列，主线程排空后才消费终止。
+                    }
                 }
-                const int error = count == 0 ? closeError : WSAGetLastError();
-                if (count < 0 && error == WSAEWOULDBLOCK && !peerClosing) break;
-                status.error = error == WSAEWOULDBLOCK ? closeError : error;
-                status.phase = ConnectionPhase::Receive;
-                status.state = status.error ? ConnectionState::Failed : ConnectionState::Closed;
-                sendLength = 0;
-                return; // 已接收字节留在队列，主线程排空后才消费终止。
+                // 锁外退避，避免阻塞主线程轮询；取消与门禁在下一轮开头复核。
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
             }
             for (std::size_t budget = kQueueCapacity; budget != 0;) {
                 std::lock_guard lock(mutex);

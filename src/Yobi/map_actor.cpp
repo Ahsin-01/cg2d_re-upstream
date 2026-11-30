@@ -447,7 +447,9 @@ std::int32_t ParseMapActorAttachments_43DD00(
                         (*action->ownerSession->WorldScene().objects)[payload->index].imageNo);
                 action->imageNo = world::ResolveRidingCharacterImage_51C0D0(original);
             };
-            if (payload->rideActor44 != nullptr) {
+            // 真实骑宠下宠后残留在 payload 里的骑宠对象已被标记死亡（MarkDeath 不清指针），
+            // 复用它会只更新一个不会再绘制的对象，表现为虚拟骑宠完全没有图档。
+            if (payload->rideActor44 != nullptr && payload->rideActor44->deathFlag == 0) {
                 payload->rideActor44->imageNo = imageNo;
                 mapMainImage();
             } else {
@@ -465,7 +467,8 @@ std::int32_t ParseMapActorAttachments_43DD00(
                 }
             }
         }
-    } else if (payload != nullptr && payload->rideActor44 != nullptr) {
+    } else if (payload != nullptr && payload->rideActor44 != nullptr
+        && payload->rideActor44->deathFlag == 0) {
         action->phase = MapActorPhase_Dismounting;
         payload->transitionProgress48 = 0;
     }
@@ -753,6 +756,42 @@ static void UpdateAndQueueMapActor_4417E0(YobiAction* const action)
     DrawMapActorOverlaysAndAttachments_442F70(action, primaryIndex);
 }
 
+// 服务端用 nsY 称号字段标记「正在跑步」的角色，客户端据此强制奔跑姿势。
+static bool IsWorldActorMarkedRunning(const YobiAction* const action)
+{
+    if (action == nullptr || action->ownerSession == nullptr) {
+        return false;
+    }
+    auto* const payload = action->payload.mapActor;
+    if (payload == nullptr || action->ownerSession->WorldScene().objects == nullptr) {
+        return false;
+    }
+    if (action->movementActive_272 == 0) {
+        return false;
+    }
+    const auto& objects = *action->ownerSession->WorldScene().objects;
+    if (payload->index < 0 || static_cast<std::size_t>(payload->index) >= objects.size()) {
+        return false;
+    }
+    return objects[static_cast<std::size_t>(payload->index)].title65 == L"跑步中...";
+}
+
+// 步进姿势：服务端广播过 action=3（跑步）的角色保持奔跑，不要每帧刷回走路。
+static std::int32_t ResolveStepMoveAction(const YobiAction* const action)
+{
+    if (IsWorldActorMarkedRunning(action)) {
+        return CharacterAnimation_Run;
+    }
+    switch (action->characterAction) {
+    case CharacterAnimation_BeginRun:
+    case CharacterAnimation_Run:
+    case CharacterAnimation_EndRun:
+        return CharacterAnimation_Run;
+    default:
+        return CharacterAnimation_Walk;
+    }
+}
+
 // 原函数：0x004424B0。
 void UpdateMapActorPathMovement_4424B0(YobiAction* const action)
 {
@@ -823,7 +862,7 @@ void UpdateMapActorPathMovement_4424B0(YobiAction* const action)
             action->movementStepXBits_27C = 0;
             action->movementStepYBits_280 = 0;
         }
-        SetMapActorAnimationState_43EFC0(action, CharacterAnimation_Walk, 0);
+        SetMapActorAnimationState_43EFC0(action, ResolveStepMoveAction(action), 0);
     }
 
     // 此入口先写count，不使用encoded优先的通用operator=(int32_t)。
@@ -1168,7 +1207,9 @@ void ApplyPlayerRideReply(
         // 本人上骑回包只有图号，同图号也可能换了骑宠。
         script::ResetAutoBattleActionRecord(session);
         auto* const payload = action->payload.mapActor;
-        if (payload->rideActor44 == nullptr) {
+        // 原生骑宠下宠未走完演绎时 rideActor44 会残留（MarkDeath 只置 deathFlag 不清指针），
+        // 复用已死亡的骑宠对象会导致再次骑乘时图档完全不显示。
+        if (payload->rideActor44 == nullptr || payload->rideActor44->deathFlag != 0) {
             YobiAction* const ride = NewYobiAction_404AE0(*action->ownerSession, 2, 0);
             payload->rideActor44 = ride;
             ride->callback = nullptr;
@@ -1182,7 +1223,9 @@ void ApplyPlayerRideReply(
         const std::int32_t mappedPlayer =
             world::ResolveRidingCharacterImage_51C0D0(session.WorldScene().player->imageNo);
         session.WorldScene().player->action->imageNo = mappedPlayer;
-        session.WorldScene().player->action->phase = MapActorPhase_Mounting;
+        // 服务端 riding yes：虚拟骑宠直接进入骑乘姿态，不播放上骑演绎（否则会反复上一半又下来）。
+        session.WorldScene().player->action->phase =
+            session.WorldScene().ridingDirect != 0 ? MapActorPhase_Normal : MapActorPhase_Mounting;
         payload->transitionProgress48 = 0;
         *remainingSteps = steps;
         payload->rideActor44->characterAction = CharacterAnimation_Stand;
@@ -1462,11 +1505,51 @@ void PopMapActorPathPoint_442460(YobiAction* const action)
     }
 }
 
+// 本地玩家是否该用奔跑姿势：长按锁定跟随中；或身为队友且队长正在跑（队长跑步姿势靠动作广播同步）。
+static bool IsLocalPlayerRunningPose(YobiAction* const action)
+{
+    if (action == nullptr || action->ownerSession == nullptr) {
+        return false;
+    }
+    auto* const session = action->ownerSession;
+    auto& scene = session->WorldScene();
+    if (scene.player == nullptr || scene.player->action != action) {
+        return false;
+    }
+    if (scene.movement.continuousMovementActive != 0) {
+        return true;
+    }
+    // 无队伍或自己是队长时，不走“跟队长”规则。
+    if (scene.partyActive == 0 || (world::ReadPlayerFlags18A(*session) & 0x100u) != 0) {
+        return false;
+    }
+    if (scene.objects == nullptr) {
+        return false;
+    }
+    for (auto& record : *scene.objects) {
+        if (record.used == 0 || record.action == nullptr || record.action == action) continue;
+        if ((record.flags42 & 0x100u) == 0) continue; // 世界对象上的队长标记
+        // 服务端用称号字段标记队长正在跑步；标记存在就直接跑。
+        if (record.title65 == L"跑步中...") {
+            return true;
+        }
+        const std::int32_t leaderAction = record.action->characterAction;
+        return leaderAction == CharacterAnimation_BeginRun
+            || leaderAction == CharacterAnimation_Run
+            || leaderAction == CharacterAnimation_EndRun;
+    }
+    return false;
+}
+
 // 原函数：0x0043EFC0。
 void SetMapActorAnimationState_43EFC0(
-    YobiAction* const action, const std::int32_t characterAction,
+    YobiAction* const action, std::int32_t characterAction,
     const std::int32_t restart)
 {
+    // 本地玩家行走姿势改奔跑（编号 3）：长按锁定跟随中，或队友跟随的队长正在跑。
+    if (characterAction == CharacterAnimation_Walk && IsLocalPlayerRunningPose(action)) {
+        characterAction = CharacterAnimation_Run;
+    }
     auto* const payload = action->payload.mapActor;
     YobiAction* const ride = payload->rideActor44;
     if (ride != nullptr) {
@@ -1564,7 +1647,7 @@ void StepMapActorMovement_442730(YobiAction* const action)
             action->movementStepXBits_27C = 0;
             action->movementStepYBits_280 = 0;
         }
-        SetMapActorAnimationState_43EFC0(action, CharacterAnimation_Walk, 0);
+        SetMapActorAnimationState_43EFC0(action, detail::ResolveStepMoveAction(action), 0);
     }
 
     const auto mapX = static_cast<std::int32_t>(static_cast<std::int64_t>(
@@ -1620,7 +1703,7 @@ void StepPartyMemberMovement_4428F0(YobiAction* const action)
             action->movementStepXBits_27C = 0;
             action->movementStepYBits_280 = 0;
         }
-        SetMapActorAnimationState_43EFC0(action, CharacterAnimation_Walk, 0);
+        SetMapActorAnimationState_43EFC0(action, detail::ResolveStepMoveAction(action), 0);
     }
 
     // 倍率入口与442730不同：mask→encoded→count，不提前复制目标载荷。

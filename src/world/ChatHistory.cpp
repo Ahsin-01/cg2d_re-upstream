@@ -217,6 +217,35 @@ void AppendChatMessage_44B050(
     const std::int32_t color,
     const std::int32_t fontType)
 {
+    AppendChatMessage_44B050(session, message, color, fontType, 0);
+}
+
+namespace {
+std::int32_t gChatChannelFilter = 0;
+}
+
+std::int32_t ChatChannelFilter()
+{
+    return gChatChannelFilter;
+}
+
+void CycleChatChannelFilter()
+{
+    // 轮换顺序：综合(0) → 系统(2) → 玩家(1) → 综合。
+    switch (gChatChannelFilter) {
+    case 0: gChatChannelFilter = 2; break;
+    case 2: gChatChannelFilter = 1; break;
+    default: gChatChannelFilter = 0; break;
+    }
+}
+
+void AppendChatMessage_44B050(
+    session::ClientSession& session,
+    const std::wstring_view message,
+    const std::int32_t color,
+    const std::int32_t fontType,
+    const std::int32_t channel)
+{
     auto& chatLog = session.WorldScene().chatLog;
     auto& chatDisplay = session.WorldScene().chatDisplay;
     if (color >= 13) {
@@ -263,6 +292,7 @@ void AppendChatMessage_44B050(
     record.color = color;
     record.fontType = render::ResolveFontId(fontType);
     record.state = 0;
+    record.channel = channel;
     const std::int32_t nextIndex = index + 1;
     chatDisplay.writeIndex = nextIndex;
     if (nextIndex >= 512) {

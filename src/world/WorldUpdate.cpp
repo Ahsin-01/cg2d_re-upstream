@@ -7,6 +7,7 @@
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/ui/HitTest.hpp"
 #include "cg/world/SceneState.hpp"
+#include "cg/world/ClientTweaks.hpp"
 #include "cg/text/Encoding.hpp"
 
 #include "../scene/character_select/CharacterSelectSceneDependencies.hpp"
@@ -54,6 +55,8 @@ void Update(session::ClientSession& session)
         session.WorldScene().pendingSceneType = -1;
         session.WorldScene().sceneState = pendingSceneState;
     }
+    // 服务端开关、战斗/登出守卫、战斗加速帧间隔与定时公告。
+    TickClientTweaks(session);
 
     const std::int32_t sceneType = session.WorldScene().sceneType;
     session.WorldScene().map.surfaceCacheEnabled = 0;
@@ -233,7 +236,9 @@ void BeginSceneTransition(session::ClientSession& session)
 {
     auto& scene = session.WorldScene();
     scene.transitionResetPending = 1;
-    scene.skipTransitionPixels = cg::session::GetClientHost().CurrentSession() != &session;
+    // 快速切图：服务端 fasttrans on 时，当前会话也跳过转场像素（战斗退场/登出由守卫扣住）。
+    scene.skipTransitionPixels = cg::session::GetClientHost().CurrentSession() != &session
+        || FastTransitionActive();
     scene.transitionCompletionPending = false;
 }
 
@@ -375,7 +380,12 @@ std::int32_t ProcessSceneTransitionEffect_51FDE0(
     const bool completionPolledLater)
 {
     auto& scene = session.WorldScene();
-    if (completionPolledLater) {
+    // 快速切图：对应旧 DLL 对第 5 参与完成判定的改写，转场当帧即完成。
+    const bool pollLater = completionPolledLater || FastTransitionActive();
+    if (pollLater) {
+        scene.skipTransitionPixels = true;
+    }
+    if (pollLater) {
         scene.transitionCompletionPending = false;
     }
     if (scene.transitionCompletionPending) {
@@ -387,7 +397,7 @@ std::int32_t ProcessSceneTransitionEffect_51FDE0(
         || cg::session::GetClientHost().CurrentSession() != &session;
     scene.skipTransitionPixels = false;
     if (completeImmediately && static_cast<std::uint32_t>(selector) < 36U) {
-        scene.transitionCompletionPending = completionPolledLater;
+        scene.transitionCompletionPending = pollLater;
         scene.frameBackgroundMode = 0;
     }
     switch (selector) {

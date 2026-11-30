@@ -346,6 +346,7 @@ set(cg2d_re_startup_sources
     src/world/MapSceneDrawing.cpp
     src/world/RenderInput.cpp
     src/world/WorldUpdate.cpp
+    src/world/ClientTweaks.cpp
 )
 
 # BRS01/D03：由宿主 Windows CRT 进入唯一真实 WinMain，不设置私有 /ENTRY。

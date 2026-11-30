@@ -4,6 +4,7 @@
 #include "cg/text/Encoding.hpp"
 
 #include "cg/resource/ResourcePaths.hpp"
+#include "cg/platform/ClientDump.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/platform/MainLoop.hpp"
 #include "cg/platform/Startup.hpp"
@@ -347,6 +348,37 @@ static void WriteClientMinidump(const wchar_t* const reason, EXCEPTION_POINTERS*
     SetLastError(previousError);
 }
 
+// 主循环心跳：0表示尚未启动，看门狗在此之前不做判断。
+static LONG64 gClientLoopBeat = 0;
+
+void ReportClientLoopBeat() noexcept
+{
+    ::InterlockedExchange64(&gClientLoopBeat, static_cast<LONG64>(::GetTickCount64()));
+}
+
+// 卡死看门狗：主循环超过阈值没有心跳即认为死循环或等锁，写一次转储后退出线程。
+static DWORD WINAPI ClientHangWatchdog(void*)
+{
+    constexpr LONG64 kHangThresholdMs = 20000;
+    for (;;) {
+        ::Sleep(1000);
+        const LONG64 beat = ::InterlockedCompareExchange64(&gClientLoopBeat, 0, 0);
+        if (beat == 0) {
+            continue;
+        }
+        if (static_cast<LONG64>(::GetTickCount64()) - beat >= kHangThresholdMs) {
+            OutputDebugStringW(L"主循环超过20秒无进展，写入卡死转储。\n");
+            WriteClientMinidump(L"hang", nullptr);
+            return 0;
+        }
+    }
+}
+
+void WriteClientDumpForReason(const wchar_t* const reason) noexcept
+{
+    WriteClientMinidump(reason, nullptr);
+}
+
 static LONG WINAPI RecordUnhandledClientException(EXCEPTION_POINTERS* const exception)
 {
     WriteClientMinidump(L"crash", exception);
@@ -369,6 +401,9 @@ public:
             gMinidumpDirectory[0] = L'\0';
         }
         gPreviousExceptionFilter = SetUnhandledExceptionFilter(RecordUnhandledClientException);
+        if (HANDLE watchdog = CreateThread(nullptr, 0, ClientHangWatchdog, nullptr, 0, nullptr)) {
+            static_cast<void>(CloseHandle(watchdog));
+        }
     }
 
     ~ClientMinidumpReport()

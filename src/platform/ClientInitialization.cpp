@@ -3,6 +3,7 @@
 #include "imeImpl.hpp"
 #include "ClientShutdown.hpp"
 #include "cg/script/LuaRuntime.hpp"
+#include "cg/platform/ClientDump.hpp"
 #include "StartupNative.hpp"
 
 #include "../scene/login/LoginMessageDependencies.hpp"
@@ -115,6 +116,7 @@ static std::int32_t FadeInLoading_458390(session::ClientSession& session)
     bool firstFrame = true;
     bool keepRunning = true;
     for (;;) {
+        cg::platform::ReportClientLoopBeat();
         if (PumpWindowMessages() == 0) {
             static_cast<void>(ShutdownClient_457A40());
             return 0;
@@ -151,6 +153,7 @@ static std::int32_t FadeOutLoading_4585F0(session::ClientSession& session)
     bool firstFrame = true;
     bool keepRunning = true;
     for (;;) {
+        cg::platform::ReportClientLoopBeat();
         if (PumpWindowMessages() == 0) {
             static_cast<void>(ShutdownClient_457A40());
             return 0;

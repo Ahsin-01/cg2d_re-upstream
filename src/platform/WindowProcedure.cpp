@@ -32,7 +32,6 @@ namespace cg::platform {
 
 std::uint32_t gCurrentClientWidth = 0; // 原全局：0x009A6F2C。
 std::uint32_t gCurrentClientHeight = 0; // 原全局：0x009A6F30。
-std::uint32_t gWindowResizePhase = 0; // 原全局：0x009A7F68。
 
 // 唯一物理输入路由；稳定ID不拥有会话，关闭后的抬起不能写入新当前项。
 static std::array<std::uint64_t, LegacyKeyStateCount> gKeyPressOwners {};
@@ -138,7 +137,6 @@ static void PasteClipboard(session::ClientSession& session, HWND window)
     input::AppendText(session, contents);
 }
 
-static inline constexpr UINT kResizeWindowFlags = 0x26u;
 struct MouseCoordinates {
     std::int32_t x;
     std::int32_t y;
@@ -276,52 +274,12 @@ LRESULT CALLBACK WindowProcedure(
         if (wParam32 == SIZE_MINIMIZED) {
             return 0;
         }
+        // 尺寸不再拉回固定客户区：窗口可自由缩放/最大化，画面按 SessionGameRect 拉伸，
+        // 鼠标坐标由 MapMouseCoordinates 等比映射回逻辑分辨率。
         const RECT game = SessionGameRect(window);
         if (IsRectEmpty(&game)) return 0;
         gCurrentClientWidth = static_cast<std::uint32_t>(game.right - game.left);
         gCurrentClientHeight = static_cast<std::uint32_t>(game.bottom - game.top);
-        if (gCurrentClientWidth == static_cast<std::uint32_t>(gWindowWidth)
-            && gCurrentClientHeight == static_cast<std::uint32_t>(gWindowHeight)) {
-            gWindowResizePhase = 0;
-            return 0;
-        }
-
-        if (gWindowResizePhase == 0u) {
-            gWindowResizePhase = 1;
-            RECT rect {};
-            GetWindowRect(window, &rect);
-            const std::int32_t outerWidth =
-                rect.right + gWindowWidth
-                - static_cast<std::int32_t>(gCurrentClientWidth) - rect.left;
-            const std::int32_t outerHeight =
-                rect.bottom + gWindowHeight
-                - static_cast<std::int32_t>(gCurrentClientHeight) - rect.top;
-            SetWindowPos(
-                window,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                outerWidth,
-                outerHeight,
-                kResizeWindowFlags);
-            return 0;
-        }
-        if (gWindowResizePhase != 1u) {
-            return 0;
-        }
-
-        gWindowResizePhase = 2;
-        RECT rect {};
-        SetRect(&rect, 0, 0, gWindowWidth, gWindowHeight);
-        AdjustSessionWindowRect(rect, GetDpiForWindow(window));
-        SetWindowPos(
-            window,
-            HWND_NOTOPMOST,
-            0,
-            0,
-            rect.right - rect.left,
-            rect.bottom - rect.top,
-            kResizeWindowFlags);
         return 0;
     }
 

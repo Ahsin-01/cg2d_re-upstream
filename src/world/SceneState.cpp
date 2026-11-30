@@ -9,6 +9,7 @@
 #include "cg/ui/HitTest.hpp"
 #include "../platform/StartupNative.hpp"
 #include "cg/world/SceneState.hpp"
+#include "cg/world/ClientTweaks.hpp"
 #include "cg/text/Encoding.hpp"
 
 #include "../scene/character_select/CharacterSelectState.hpp"
@@ -3922,6 +3923,16 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
     case 6:
         input::ProcessKeyInput_4596D0(session);
         static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
+        // 免战斗演绎：同一帧内把本回合动作推进到结束，结算逻辑仍走原路径，上限 400 次 / 8ms。
+        if (cg::world::FastBattleEnabled()) {
+            const std::uint64_t deadline = platform::ReadTickCount64() + 8;
+            for (std::int32_t pass = 0; pass < 400; ++pass) {
+                if (session.WorldScene().sceneState != 6) break;
+                static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
+                static_cast<void>(cg::yobi::SortBattleActions_405C30(session));
+                if (platform::ReadTickCount64() > deadline) break;
+            }
+        }
         static_cast<void>(cg::yobi::SortBattleActions_405C30(session));
         RenderChara_521F20(session);
         input::BrowseChatHistory_44A1B0(session);
@@ -5158,6 +5169,27 @@ std::uint8_t UpdateMapMouseTargetAndButtons_46F680(session::ClientSession& sessi
         movement.targetRightHeld = 0;
         return 0;
     }
+    // 精简聊天栏（57）的 88887 频道图档（49×22）挡住地图点击，避免点穿到地面让角色走过去。
+    if (session.UiFrame().inputState.chatPanelVisible != 0) {
+        const ui::detail::WindowState& compactChat = ui::detail::WindowRuntime_States(session)[ui::WindowId_CompactChat];
+        if (compactChat.window != nullptr) {
+            const std::int32_t tagLeft = compactChat.window->x + 6;
+            const std::int32_t tagTop = compactChat.window->y + 1;
+            const std::int32_t tagMouseX = static_cast<std::int32_t>(session.UiFrame().mouse.state->mouseX);
+            const std::int32_t tagMouseY = static_cast<std::int32_t>(session.UiFrame().mouse.state->mouseY);
+            if (tagMouseX >= tagLeft && tagMouseX < tagLeft + 50
+                && tagMouseY >= tagTop && tagMouseY < tagTop + 22) {
+                auto& movement = session.WorldScene().movement;
+                movement.targetLeftClick = 0;
+                movement.targetLeftHeld = 0;
+                movement.targetInteractionClick = 0;
+                movement.targetRightHeld = 0;
+                movement.leftHoldDurationMs = 0;
+                movement.leftPressTick = 0;
+                return 0;
+            }
+        }
+    }
     const float mouseY = static_cast<float>(
         static_cast<std::int32_t>(session.UiFrame().mouse.state->mouseY));
     const float mouseX = static_cast<float>(
@@ -5431,6 +5463,12 @@ std::uint8_t UpdateWorldMapInputAndMovement_469C90(session::ClientSession& sessi
             session.WorldScene().movement.continuousMovementActive = 1;
         }
         if (forceContinuousMove || session.WorldScene().movement.continuousMovementActive == 1) {
+            // 持续跟随移动时用 SetAction 3（奔跑）；已是奔跑则不重复设置，避免动画被反复重启。
+            auto* const playerAction = session.WorldScene().player->action;
+            if (playerAction != nullptr && playerAction->movementActive_272 != 0
+                && playerAction->characterAction != cg::yobi::CharacterAnimation_Run) {
+                SetPlayerAnimationState_51A060(session, 3);
+            }
             const auto click = static_cast<std::uint8_t>(platform::ReadSessionMouseEdgeButtons(session));
             if ((click & 1u) != 0) {
                 session.WorldScene().movement.continuousMovementActive = 0;
@@ -5467,6 +5505,32 @@ std::uint8_t UpdateWorldMapInputAndMovement_469C90(session::ClientSession& sessi
                 session.WorldScene().map.crypt->moveTargetY = static_cast<std::int32_t>(session.WorldScene().movement.cursorTargetY);
                 session.WorldScene().movement.pathRebuildPending = 1;
             }
+        }
+    }
+    // 跑步状态同步：仅无队伍或自己是队长时上报，且只在状态变化时发一次（running yes / running no）。
+    // 服务端 lua 收到后据此把该角色 NI 广播里的 action 改成 3，让周围客户端看到跑步姿势。
+    {
+        static const session::ClientSession* lastSession = nullptr;
+        static bool lastRunning = false;
+        if (lastSession != &session) {
+            lastSession = &session;
+            lastRunning = false;
+        }
+        const bool canReport = session.WorldScene().partyActive == 0
+            || (ReadPlayerFlags18A(session) & 0x100u) != 0;
+        // 只看“长按跟随”的意图，不看瞬时 movementActive（每格会清零，导致 yes/no 反复发）。
+        const bool running = canReport
+            && session.WorldScene().movement.continuousMovementActive != 0;
+        if (!canReport) {
+            lastRunning = false;
+        } else if (running != lastRunning) {
+            lastRunning = running;
+            static constexpr char kRunningYes[] = "running yes\n";
+            static constexpr char kRunningNo[] = "running no\n";
+            const char* const packet = running ? kRunningYes : kRunningNo;
+            const auto size = static_cast<std::uint32_t>(running
+                ? sizeof(kRunningYes) - 1 : sizeof(kRunningNo) - 1);
+            static_cast<void>(session.Connection().SendPacket(packet, size, false));
         }
     }
     RebuildPartyFollowOrder_46A990(session);
@@ -8462,6 +8526,15 @@ std::uint32_t HandlePlayerTimerReply_50C7A0(cg::network::CgConnection& connectio
 }
 
 // 原函数：0x0050CE10。
+// 服务端自定义 riding yes/no：虚拟骑宠期间直接把角色置于骑乘状态，跳过上骑演绎，
+// 避免客户端反复播放「上一半又下来」的过渡动画。no 时恢复正常演绎。
+std::int32_t HandleRidingDirectReply_Client(cg::network::CgConnection& connection, const char* const text)
+{
+    connection.Owner().WorldScene().ridingDirect =
+        (text != nullptr && std::strncmp(text, "yes", static_cast<std::uint32_t>(3)) == 0) ? 1 : 0;
+    return 0;
+}
+
 std::int32_t HandleSystemChatReply_50CE10(cg::network::CgConnection& connection, const char* const text)
 {
     char source[2024];
@@ -8476,7 +8549,7 @@ std::int32_t HandleSystemChatReply_50CE10(cg::network::CgConnection& connection,
         std::strncpy(source, message + 5, static_cast<std::uint32_t>(sizeof(source)));
         static_cast<void>(audio::PlaySe_52C450(connection.Owner(), sound, 320));
     }
-    AppendChatMessage_44B050(connection.Owner(), cg::text::FromGbkWide(source).c_str(), 4, 3);
+    AppendChatMessage_44B050(connection.Owner(), cg::text::FromGbkWide(source).c_str(), 4, 3, 2);
     const std::int32_t soundEnabled = platform::gChatNotificationSoundEnabled_554644;
     if (soundEnabled != 0) {
         return audio::PlaySe_52C450(connection.Owner(), 74, 320);
@@ -8634,7 +8707,17 @@ void HandlePlayerChatReply_50CAE0(cg::network::CgConnection& networkConnection, 
             drawFont = 1;
         }
         if (!snapshot.empty()) {
-            AppendChatMessage_44B050(networkConnection.Owner(), snapshot, drawColor, drawFont);
+            // 聊天记录统一显示「发送者：内容」；拆不出名字的属于系统文字，原样显示并归入系统频道。
+            const bool hasName = !name.empty() && separator != std::wstring::npos;
+            std::wstring display;
+            if (hasName) {
+                display = name;
+                display += L"：";
+                display += snapshot.substr(separator + 2);
+            } else {
+                display = snapshot;
+            }
+            AppendChatMessage_44B050(networkConnection.Owner(), display, drawColor, drawFont, hasName ? 1 : 2);
         }
     }
     if (platform::gChatNotificationSoundEnabled_554644 != 0) {

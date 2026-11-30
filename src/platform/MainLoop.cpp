@@ -12,6 +12,7 @@
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "cg/platform/LegacyCursor.hpp"
+#include "cg/platform/ClientDump.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/platform/KeyState.hpp"
 #include "cg/platform/MainLoop.hpp"
@@ -274,6 +275,7 @@ int MainLoop(session::ClientSession& initialSession)
             }
         }
 
+        ReportClientLoopBeat();
         if (PumpWindowMessages() == 0) {
             ShutdownClient_457A40();
             return 0;

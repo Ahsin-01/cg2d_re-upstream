@@ -22,6 +22,9 @@ void DrawInputText_4568A0(session::ClientSession& session, input::InputContext* 
         return;
     }
     const std::wstring contents = input::ContextText(*context);
+    // 聊天输入框正文右移 50px（光标位移在InputCaret处理，这里只移动正文）。
+    const std::int32_t chatOffset =
+        context == &session.UiFrame().native.inputs.chat ? 50 : 0;
     const std::size_t caret = input::ContextUtf16Offset(*context, context->caretByteOffset);
     std::size_t caretLineStart = 0;
     std::int32_t caretLineYOffset = 0;
@@ -41,14 +44,14 @@ void DrawInputText_4568A0(session::ClientSession& session, input::InputContext* 
             const std::int32_t fontType = ResolveFontId(context->fontType);
             const std::int8_t renderMode = static_cast<std::int8_t>(context->renderMode);
             const std::int32_t y = context->textY;
-            const std::int32_t x = context->textX;
+            const std::int32_t x = context->textX + chatOffset;
             static_cast<void>(DrawText2_456670(static_cast<std::int16_t>(x), static_cast<std::int16_t>(y + yOffset), renderMode,
                 static_cast<std::int8_t>(fontType), static_cast<std::int8_t>(color), displayed.c_str(), 0));
             yOffset = yOffset + context->lineHeight;
         }
     } else {
         TextPendingRecord& entry = cg::render::gTextQueue.records[static_cast<std::size_t>(initialCountBits)];
-        entry.x = static_cast<std::int16_t>(context->textX);
+        entry.x = static_cast<std::int16_t>(context->textX + chatOffset);
         entry.y = static_cast<std::int16_t>(context->textY);
         entry.renderMode = static_cast<std::uint8_t>(context->renderMode);
         entry.color = static_cast<std::uint8_t>(context->color);

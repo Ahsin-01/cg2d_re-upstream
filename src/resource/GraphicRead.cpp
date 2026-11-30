@@ -4,6 +4,7 @@
 #include "cg/resource/GraphicDecode.hpp"
 #include "cg/resource/GraphicInfo.hpp"
 #include "cg/render/Palette.hpp"
+#include "cg/platform/ClientDump.hpp"
 #include "cg/platform/Startup.hpp"
 #include "cg/core/m_log.hpp"
 
@@ -711,6 +712,7 @@ int ReadGraphicDataByIndex(
     if (sourceLength > sizeof(gGraphicReadBuffer)) {
         auto sw = std::format(L"Graphic decode buffer oversize 0 {} {} {}", fileIndex, info.seqNo, info.mapNo);
         MessageBoxW(nullptr, sw.c_str(), L"确认", MB_OK | MB_ICONERROR);
+        cg::platform::WriteClientDumpForReason(L"graphic");
         std::_Exit(-2);
     }
     if (static_cast<std::uint32_t>(std::fread(gGraphicReadBuffer, sourceLength, 1, readFile)) != 1) {
@@ -732,6 +734,7 @@ int ReadGraphicDataByIndex(
     if (oversize) {
         auto sw = std::format(L"Graphic decode buffer oversize 0 {} {} {}", fileIndex, info.seqNo, info.mapNo);
         MessageBoxW(nullptr, sw.c_str(), L"确认", MB_OK | MB_ICONERROR);
+        cg::platform::WriteClientDumpForReason(L"graphic");
         std::_Exit(-3);
     }
     return decoded ? 1 : 0;

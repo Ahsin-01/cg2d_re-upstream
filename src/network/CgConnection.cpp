@@ -37,6 +37,7 @@
 #include "cg/platform/MainLoop.hpp"
 #include "cg/ui/WindowRuntime.hpp"
 #include "cg/world/SceneState.hpp"
+#include "cg/world/ClientTweaks.hpp"
 #include "../world/AlbumState.hpp"
 #include "../world/BattleState.hpp"
 #include "../world/ChatHistory.hpp"
@@ -764,6 +765,9 @@ std::int32_t CgConnection::Impl::NetworkDispatch_512E40(
         static_cast<const std::uint8_t*>(received), capacity);
     const auto receivedSize = std::strlen(
         reinterpret_cast<const char*>(this->sendMessageBuffer)) + 1;
+    // 服务端功能指令：分词会把空格改写成 NUL，必须在切分前扫描整行原始报文。
+    cg::world::HandleServerTweakLine(
+        reinterpret_cast<const char*>(this->sendMessageBuffer));
     SplitReceivedBuffer_5173B0(
         reinterpret_cast<char*>(this->sendMessageBuffer));
     if (expectedId != connectionId || !this->active) return 0;
@@ -847,6 +851,7 @@ std::int32_t CgConnection::Impl::NetworkDispatch_512E40(
     if (TryDispatchReply<world::detail::HandleMiniMailConversationReply_50F9E0, T>(head, "KyN")) return 0;
     if (TryDispatchReply<world::HandlePlayerChatReply_50CAE0, I, T, I, I>(head, "zdr", 0x4U)) return 0;
     if (TryDispatchReply<world::HandleSystemChatReply_50CE10, T>(head, "Zd")) return 0;
+    if (TryDispatchReply<world::HandleRidingDirectReply_Client, T>(head, "riding")) return 0;
     if (TryDispatchReply<world::HandlePlayerPrimaryStatsReply_509650, T>(head, "aPc")) return 0;
     if (TryDispatchReply<world::HandlePlayerSecondaryStatsReply_509BA0, T>(head, "UU")) return 0;
     if (TryDispatchReply<world::HandlePetPrimaryStatsReply_50A6B0, I, T>(head, "IsSy", 0x4U)) return 0;

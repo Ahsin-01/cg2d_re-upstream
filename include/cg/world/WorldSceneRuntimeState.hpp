@@ -243,6 +243,7 @@ struct Record5FB7F8 {
     std::int32_t state; // 原成员偏移：+0x128。
     std::int32_t field12C; // 原成员偏移：+0x12C。
     std::int32_t fontType; // 原成员偏移：+0x130。
+    std::int32_t channel = 0; // 频道来源：0=其它，1=玩家(zdr)，2=系统(Zd)。
 };
 
 // 显示环表及范围提示由会话持有；原 volatile 发布和前项字体别名保持。
@@ -566,6 +567,7 @@ struct WorldSceneRuntimeState {
     std::array<PetMapCharaSlot, 5> petMapSlots {}; // 原FF02E0，动作保持非拥有借用。
     alignas(std::uint32_t) std::array<std::uint16_t, 5> petFollowOrder {}; // 原9FB938，原10B别名区。
     std::uint16_t partyActive = 0; // 原FF0D36，协议与场景共用。
+    std::uint16_t ridingDirect = 0; // 服务端 riding yes/no 下发的骑宠直通标记，1 时跳过上骑演绎。
     DisconnectDialogState disconnectDialog {};
     LogoutSceneState logout {};
     BattleSceneState battle {};

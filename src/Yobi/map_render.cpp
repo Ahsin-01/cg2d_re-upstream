@@ -360,15 +360,21 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
     YobiAction* const ride = payload->rideActor44;
     std::int32_t offsetX = 0;
     std::int32_t offsetY = 0;
-    if ((flags & AnimeActionFlag_LockPos) == 0) {
+    // 骑乘状态只认骑宠对象标记（后端骑宠封包建立），不用角色造型编号判断。
+    // 骑乘时 LockPos 会把人物坐标清掉，导致挂件落到人物脚下，这里补回人物坐标。
+    const bool mounted = payload->rideActor44 != nullptr;
+    if ((flags & AnimeActionFlag_LockPos) == 0 || mounted) {
         GetYobiAttachmentCoordinate(parent, offsetX, offsetY);
     }
     if (ride != nullptr) {
         std::int32_t rideX;
         std::int32_t rideY;
         GetYobiAttachmentCoordinate(ride, rideX, rideY);
-        offsetX += rideX;
-        offsetY += rideY;
+        // 骑乘时挂件基点已改用人物，若再叠加骑宠基准偏移会重复计算并被推出屏幕。
+        if (!mounted) {
+            offsetX += rideX;
+            offsetY += rideY;
+        }
     }
     std::int32_t before = 1; // 同层逆序消费：before链在人物之后实际绘制。
     std::uint8_t layer = 10;
@@ -383,6 +389,10 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
         }
         syncSource = ride != nullptr ? ride : parent;
         before = gear->direction >= YobiDirection_DownRight && gear->direction <= YobiDirection_DownLeft ? 0 : 1;
+        // 骑乘时人物图更高，挂件必须画在人物之后（上层），否则被完全盖住。
+        if (mounted) {
+            before = 0;
+        }
         if (gear->characterAction == CharacterAnimation_Down) {
             layer = 9; // 4.06层5，对应本线普通地图层10的下一层。
         }
@@ -395,6 +405,10 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
         const std::int32_t parentAction = parent->characterAction;
         gear->characterAction = parentAction >= CharacterAnimation_BeginRun && parentAction <= CharacterAnimation_EndRun ? CharacterAnimation_Stand
             : parentAction == CharacterAnimation_Damage ? CharacterAnimation_Run : parentAction;
+        // 骑乘时人物图更高，挂件必须画在人物之后（上层），否则被完全盖住。
+        if (mounted) {
+            before = 0;
+        }
     }
     static_cast<void>(AdvanceYobiAnimationFrame_517880(gear, 100, stopAtEnd, 0, syncSource));
     if ((flags & AnimeActionFlag_Wing) == 0
@@ -414,7 +428,8 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
         return;
     }
     // 4.06@4365A6/43695F：WING共享关联主体的绘制基点，不叠加翅膀动画帧偏移。
-    YobiAction* const origin = (flags & AnimeActionFlag_Wing) != 0 ? (ride != nullptr ? ride : parent) : gear;
+    // 骑乘时骑宠对象的坐标未经运动同步，跟随它会把挂件画到屏幕外，因此 Wing 一律以人物为基点。
+    YobiAction* const origin = (flags & AnimeActionFlag_Wing) != 0 ? parent : gear;
     const std::int32_t x = origin->x + static_cast<std::int16_t>(offsetX) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_X);
     const std::int32_t y = origin->y + static_cast<std::int16_t>(offsetY) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_Y);
     world::DrawGearNormal_46C060(primaryIndex, before, gear->graphicIndex,

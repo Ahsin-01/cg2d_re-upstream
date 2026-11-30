@@ -83,7 +83,7 @@ void ApplyWorldActorActionCommand_444410(
         }
         [[fallthrough]];
     }
-    case 1: {
+    case 1: case 3: {
         const std::uint16_t flags = (*action->ownerSession->WorldScene().objects)[index].flags42;
         if ((flags & 0x300u) == 0x300u) {
             if (action->pathCountOrDrawOrder_270 < 10) {
@@ -96,13 +96,14 @@ void ApplyWorldActorActionCommand_444410(
         } else {
             cg::yobi::AppendMapActorPathPoint_441F60(action, x, y);
         }
-        if (characterAction == 1) {
+        if (characterAction == 1 || characterAction == 3) {
             action->walkSpeed = option1;
         }
-        cg::yobi::SetMapActorAnimationState_43EFC0(action, 1, 0);
+        // 服务端广播 action=3（跑步）时也要补路径并播奔跑，否则远端角色会原地跑步。
+        cg::yobi::SetMapActorAnimationState_43EFC0(action, characterAction, 0);
         return;
     }
-    case 2: case 3: case 4: case 5: case 6: case 7: case 8: case 9:
+    case 2: case 4: case 5: case 6: case 7: case 8: case 9:
     case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17:
     case 18: case 19:
         cg::yobi::SetMapActorAnimationState_43EFC0(action, characterAction, 1);

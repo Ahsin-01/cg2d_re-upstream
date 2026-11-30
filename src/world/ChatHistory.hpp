@@ -23,6 +23,12 @@ namespace cg::world {
 // 原函数：0x0044B050。
 void AppendChatMessage_44B050(
     session::ClientSession& session, std::wstring_view text, std::int32_t color, std::int32_t fontType);
+// 频道来源：0=其它，1=玩家(zdr)，2=系统(Zd)。
+void AppendChatMessage_44B050(
+    session::ClientSession& session, std::wstring_view text, std::int32_t color, std::int32_t fontType, std::int32_t channel);
+// 聊天栏频道过滤：0=综合，1=玩家，2=系统。
+std::int32_t ChatChannelFilter();
+void CycleChatChannelFilter();
 // 原函数：0x0050C940。
 std::int32_t SendPlayerChatInput_50C940(
     session::ClientSession& session, const input::InputContext* context, std::int32_t color); // 聊天时间/选项门禁后转义发送。 // CTS01：见聊天发送完整合同。
@@ -30,6 +36,8 @@ std::int32_t SendPlayerChatInput_50C940(
 std::uint32_t HandlePlayerTimerReply_50C7A0(cg::network::CgConnection& networkConnection, std::int32_t seconds, std::int32_t mode); // PTP01：原首缩放/mode/剩余缩放/单 tick 序，返完整 gate/tick。
 // 原函数：0x0050CE10。
 std::int32_t HandleSystemChatReply_50CE10(cg::network::CgConnection& networkConnection, const char* text); // 系统提示及可选内嵌音效。
+// 服务端自定义 riding yes/no：虚拟骑宠期间直通骑乘状态，跳过上骑演绎。
+std::int32_t HandleRidingDirectReply_Client(cg::network::CgConnection& networkConnection, const char* text);
 // 原函数：0x0050CAE0。
 void HandlePlayerChatReply_50CAE0(cg::network::CgConnection& networkConnection, std::int32_t objectIndex, const char* payload,
     std::int32_t color, std::int32_t font); // 聊天回复：原名字过滤、日志与头顶生产。
