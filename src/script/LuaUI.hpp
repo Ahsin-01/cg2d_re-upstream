@@ -75,6 +75,8 @@ int getAutoCopliotState(session::ClientSession& session);
 std::vector<std::pair<int,int>> getAutoCopliotRoute(session::ClientSession& session);
 void CopilotProc(session::ClientSession& session);
 void AutoBattleProc(session::ClientSession& session);
+// ESC 关闭完整面板 80：战斗中退回小条 81，非战斗直接收起；无 80 时返回 false。
+bool EscapeAutoBattlePanel(session::ClientSession& session);
 void InitializeAutoBattle(session::ClientSession& session);
 void ShutdownAutoBattle(session::ClientSession& session);
 void LoadLuaUIEntry(session::ClientSession& session);

@@ -9,6 +9,7 @@
 #include "cg/audio/LegacyAudio.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "cg/platform/LegacyCryptInt.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "cg/platform/MainLoop.hpp"
 #include "cg/world/SceneState.hpp"
 #include "../../world/WorldUpdateDependencies.hpp"
@@ -116,6 +117,7 @@ void HandleLoginResponse_508BC0(cg::network::CgConnection& networkConnection,
         const auto expected = static_cast<unsigned char>(kSuccessfulResult[index]);
         if (received != expected) {
             m_log_iw(L"CHAR LOGIN REPLY FAILED\n");
+            cg::platform::LogClientEvent("CHAR LOGIN failed result=%s", result);
             return;
         }
         if (received == 0) {
@@ -126,6 +128,7 @@ void HandleLoginResponse_508BC0(cg::network::CgConnection& networkConnection,
 
     request.loginReplyCode = 1;
     m_log_iw(L"CHAR LOGIN REPLY SUCCESSFUL\n");
+    cg::platform::LogClientEvent("CHAR LOGIN ok");
     const std::uint64_t tick = platform::ReadTickCount64();
     static_cast<void>(networkConnection.SendLoginTimestamp(static_cast<std::uint32_t>(tick)));
 }
@@ -195,6 +198,7 @@ std::int32_t HandleLogoutReply_508CF0(cg::network::CgConnection& connection, con
     }
     if (waitingForReply) {
         request.logoutReplyCode = 1;
+        cg::platform::LogClientEvent("LOGOUT ok");
         return 0;
     }
 

@@ -2,6 +2,7 @@
 #include "../script/LuaUI.hpp"
 #include "cg/script/LuaRuntime.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include <utility>
 
 namespace cg::ui {
@@ -182,6 +183,8 @@ bool CloseTopmostNonDefaultWindow(session::ClientSession& session)
     for (const auto& entry : state.windows)
         if (entry->window.state & WIN_STATE_ACTIVE) consider(entry->window);
     if (!target) return false;
+    // 自动战斗完整面板：ESC 等同点面板关闭按钮，战斗内退回小条 81；小条 81 不参与本流程。
+    if (target->id == WIN_AUTOBATTLE && script::EscapeAutoBattlePanel(session)) return true;
     target->state |= WIN_STATE_CLOSE;
     return true;
 }
@@ -200,6 +203,7 @@ void WindowRuntime_UpdateScene(session::ClientSession& session)
     if (scene != frame.lastScene || state != frame.lastSceneState) {
         frame.lastScene = scene;
         frame.lastSceneState = state;
+        cg::platform::LogClientEvent("SCENE type=%d state=%d", scene, state);
         script::LuaProcessWinMgrSceneStateChanged(session, scene, state);
     }
 }

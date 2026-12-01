@@ -177,6 +177,7 @@ set(cg2d_re_startup_sources
     src/platform/ClientShutdown.cpp
     src/platform/MainLoop.cpp
     src/platform/MainLoopSupport.cpp
+    src/platform/ClientEventLog.cpp
     src/platform/LegacyCryptInt.cpp
     src/platform/LegacyModuleDigest.cpp
     src/platform/platformTool.cpp

@@ -5,6 +5,7 @@
 
 #include "cg/resource/ResourcePaths.hpp"
 #include "cg/platform/ClientDump.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/platform/MainLoop.hpp"
 #include "cg/platform/Startup.hpp"
@@ -333,6 +334,8 @@ static DWORD WINAPI WriteClientMinidumpFile(void* const parameter)
 static void WriteClientMinidump(const wchar_t* const reason, EXCEPTION_POINTERS* const exception)
 {
     const DWORD previousError = GetLastError();
+    // 转储前先落环形事件/图档日志：无弹窗炸端时也能看到崩溃前最后的操作。
+    FlushEventLogRing(reason != nullptr ? reason : L"unknown");
     if (InterlockedCompareExchange(&gMinidumpWriting, 1, 0) != 0) {
         return;
     }

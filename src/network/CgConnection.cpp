@@ -8,6 +8,7 @@
 #include "cg/session/ClientSession.hpp"
 #include "cg/text/Encoding.hpp"
 #include "cg/platform/LegacyWindow.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "cg/platform/platformTool.hpp"
 
 #include "../scene/character_select/CharacterSelectSceneDependencies.hpp"
@@ -1108,6 +1109,8 @@ void CgConnection::Impl::HandleResponse_508800(cg::network::CgConnection& connec
     loginRequests.status = 2;
     loginRequests.loginErrorCode = std::bit_cast<std::int16_t>(
         static_cast<std::uint16_t>(value));
+    cg::platform::LogClientEvent("LOGIN REPLY result=%d text=%s",
+        static_cast<int>(value), text != nullptr ? text : "");
     const auto diagnostic = std::format(L"LOGIN REPLY RESULT={}", value);
     static_cast<void>(login::detail::AppendSystemLog_44B5C0(diagnostic));
     if (value != 0) {
@@ -1868,6 +1871,9 @@ SendResult CgConnection::SendAccountLoginRequest(const std::wstring_view executa
 {
     const auto session = CaptureSession();
     if (!impl_->active) return SendResult::Unavailable;
+    // 账号已确定：本进程的事件/图档日志以账号命名，截断重写。
+    const std::wstring accountText(account);
+    cg::platform::ResetEventLogForAccount(accountText.c_str());
     static_cast<void>(BuildProtocolCommand_517510(
         reinterpret_cast<char*>(impl_->sendMessageBuffer), "JFVf"));
 

@@ -5,6 +5,7 @@
 #include "cg/resource/GraphicInfo.hpp"
 #include "cg/render/Palette.hpp"
 #include "cg/platform/ClientDump.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "cg/platform/Startup.hpp"
 #include "cg/core/m_log.hpp"
 
@@ -695,6 +696,7 @@ int ReadGraphicDataByIndex(
 {
     const GraphicInfo* const record = gGraphicInfo.Find(static_cast<std::uint32_t>(index));
     if (record == nullptr) {
+        cg::platform::LogGraphicCall(index, -1, -1, -1, 0, "index-missing", true);
         return 0;
     }
 
@@ -702,6 +704,8 @@ int ReadGraphicDataByIndex(
     const std::int16_t fileIndex = record->fileIndex;
     std::FILE* const file = gGraphicFiles[fileIndex];
     if (file == nullptr) {
+        cg::platform::LogGraphicCall(index, fileIndex, static_cast<std::int32_t>(info.seqNo),
+            info.mapNo, info.length, "bin-not-open", true);
         return 0;
     }
 
@@ -710,12 +714,18 @@ int ReadGraphicDataByIndex(
     std::FILE* const readFile = gGraphicFiles[fileIndex];
     const std::uint32_t sourceLength = info.length;
     if (sourceLength > sizeof(gGraphicReadBuffer)) {
+        // 坏图档会在解码前就越界：先落盘再弹窗，避免用户不点确认时丢现场。
+        cg::platform::LogGraphicCall(index, fileIndex, static_cast<std::int32_t>(info.seqNo),
+            info.mapNo, sourceLength, "length-over-scratch", true);
+        cg::platform::FlushEventLogRing(L"graphic");
         auto sw = std::format(L"Graphic decode buffer oversize 0 {} {} {}", fileIndex, info.seqNo, info.mapNo);
         MessageBoxW(nullptr, sw.c_str(), L"确认", MB_OK | MB_ICONERROR);
         cg::platform::WriteClientDumpForReason(L"graphic");
         std::_Exit(-2);
     }
     if (static_cast<std::uint32_t>(std::fread(gGraphicReadBuffer, sourceLength, 1, readFile)) != 1) {
+        cg::platform::LogGraphicCall(index, fileIndex, static_cast<std::int32_t>(info.seqNo),
+            info.mapNo, sourceLength, "read-failed", true);
         return 0;
     }
 
@@ -732,11 +742,16 @@ int ReadGraphicDataByIndex(
         gGraphicReadBuffer, destination, width, height, &length, paletteLength,
         sizeof(gGraphicDecodeBuffer), oversize) != nullptr;
     if (oversize) {
+        cg::platform::LogGraphicCall(index, fileIndex, static_cast<std::int32_t>(info.seqNo),
+            info.mapNo, sourceLength, "decode-over-scratch", true);
+        cg::platform::FlushEventLogRing(L"graphic");
         auto sw = std::format(L"Graphic decode buffer oversize 0 {} {} {}", fileIndex, info.seqNo, info.mapNo);
         MessageBoxW(nullptr, sw.c_str(), L"确认", MB_OK | MB_ICONERROR);
         cg::platform::WriteClientDumpForReason(L"graphic");
         std::_Exit(-3);
     }
+    cg::platform::LogGraphicCall(index, fileIndex, static_cast<std::int32_t>(info.seqNo),
+        info.mapNo, sourceLength, decoded ? "ok" : "decode-failed", !decoded);
     return decoded ? 1 : 0;
 }
 

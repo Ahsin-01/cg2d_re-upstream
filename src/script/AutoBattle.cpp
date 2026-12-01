@@ -1,5 +1,6 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/audio/LegacyAudio.hpp"
 #include "cg/platform/Startup.hpp"
 #include "LuaUI.hpp"
 #include "cg/network/NetworkRuntime.hpp"
@@ -499,6 +500,10 @@ struct AutoBattleWindow final : UIWindowInstanceEx {
             // 完整面板每次创建都按当前窗体尺寸居中，避免总是贴着左上角。
             window.x = (platform::gWindowWidth - width) / 2;
             window.y = (platform::gWindowHeight - height) / 2;
+        } else if (id == WIN_AUTOBATTLE_SIMPLE) {
+            // 小条贴右边缘，纵向固定 150px；窗口尺寸由启动参数决定，每次创建现算。
+            window.x = platform::gWindowWidth - width;
+            window.y = 150;
         }
         window.state = WIN_STATE_ACTIVE; window.layer = 4;
         for (int slot = 0; slot < count; ++slot) {
@@ -539,25 +544,14 @@ static ui::WindowGraphicData* CurrentGraphic(ui::WindowInstance& window, ui::Ele
 static void MakeAutoBattleSimple(session::ClientSession& session) {
     auto& state = session.Lua().autoBattlePanel;
     if (state.simpleMode == SIMPLE_MODE_OFF) state.simpleMode = SIMPLE_MODE_FULL;
-    auto panel = std::make_shared<AutoBattleWindow>(session, WIN_AUTOBATTLE_SIMPLE,
-        state.simpleMode == SIMPLE_MODE_FULL ? -2 : -70, 77, 20, 2);
+    auto panel = std::make_shared<AutoBattleWindow>(session, WIN_AUTOBATTLE_SIMPLE, 0, 77, 20, 2);
     panel->window.category = 0;
-    auto* toggle = panel->window.FindElementById(ui::NativeElementKey(0));
-    toggle->type = ui::WindowElementType_EventArea; toggle->x = 65; toggle->width = 10;
-    toggle->height = 20; toggle->visible = 1;
-    toggle->mouseCallback = +[](ui::WindowInstance& window, ui::ElementId, int mouse) {
-            if (mouse & 2) {
-                auto& state = window.ownerSession->Lua().autoBattlePanel;
-                state.simpleMode = state.simpleMode == SIMPLE_MODE_HIDE ? SIMPLE_MODE_FULL : SIMPLE_MODE_HIDE;
-                window.x = state.simpleMode == SIMPLE_MODE_FULL ? -2 : -70;
-            }
-            return (mouse & 2) ? 1 : 0;
-        };
-    panel->AddGraphic(1, 0, 0, 77, 20, 641503, +[](ui::WindowInstance& window, ui::ElementId, int mouse) {
+    panel->AddGraphic(1, 0, 0, 77, 20, 641530, +[](ui::WindowInstance& window, ui::ElementId, int mouse) {
         if (mouse & 2) {
             auto& state = window.ownerSession->Lua().autoBattlePanel;
             state.simpleMode = SIMPLE_MODE_OFF;
             window.state |= WIN_STATE_CLOSE;
+            static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, 56, 320));
             MakeAutoBattle(*window.ownerSession);
         }
         return (mouse & 2) ? 1 : 0;
@@ -580,6 +574,7 @@ static void MakeAutoBattle(session::ClientSession& session) {
                 if (check.group) for (int other = 0; other < CHK_MAX; ++other)
                     if (checkboxList[other].group == check.group) values[other] = 0;
                 values[index] = values[index] ? 0 : 1;
+                static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, 52, 320));
             }
             if (auto* graphic = CurrentGraphic(window, elementId)) graphic->imageNo = values[index] ? 641501 : 641502;
             return (mouse & 2) ? 1 : 0;
@@ -595,6 +590,7 @@ static void MakeAutoBattle(session::ClientSession& session) {
                 window.ownerSession->Lua().autoBattlePanel.manualOpen = false;
             }
             window.state |= WIN_STATE_CLOSE;
+            static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, 57, 320));
             return 1;
         }
         if (auto* graphic = CurrentGraphic(window, elementId)) graphic->imageNo = (mouse & 1) ? 243001 : 243000;
@@ -610,6 +606,7 @@ static void MakeAutoBattle(session::ClientSession& session) {
             const int count = window.ownerSession->WorldScene().battle.skillActionCount + window.ownerSession->WorldScene().battle.petActionCount;
             if ((window.ownerSession->WorldScene().sceneState == 4 && count == 0) || enabled || window.ownerSession->WorldScene().sceneState != 4)
                 enabled = !enabled;
+            static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, 51, 320));
         }
         if (auto* graphic = CurrentGraphic(window, elementId)) graphic->imageNo = enabled ? 640188 : ((mouse & 1) ? 640187 : 640186);
         return (mouse & 2) ? 1 : 0;
@@ -734,6 +731,20 @@ std::int32_t HandleAutoBattleOpenReply_Client(cg::network::CgConnection& network
         CgWindowClose(networkConnection.Owner(), WIN_AUTOBATTLE_SIMPLE);
     }
     return 0;
+}
+
+// ESC 关闭完整面板 80：与面板右上角 X 同规则，战斗内退回小条 81，非战斗直接收起。
+bool EscapeAutoBattlePanel(session::ClientSession& session)
+{
+    if (GetExtWindowById(session, WIN_AUTOBATTLE) == nullptr) return false;
+    auto& state = session.Lua().autoBattlePanel;
+    state.manualOpen = false;
+    CgWindowClose(session, WIN_AUTOBATTLE);
+    if (session.WorldScene().sceneType == SCENE_BATTLE) {
+        state.simpleMode = autobattle_detail::SIMPLE_MODE_FULL;
+        autobattle_detail::MakeAutoBattleSimple(session);
+    }
+    return true;
 }
 
 void AutoBattleProc(session::ClientSession& session) {
