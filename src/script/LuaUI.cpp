@@ -2543,13 +2543,22 @@ LuaFunction(WinMgr_playSe) {
 }
 
 LuaFunction(WinMgr_loadAndPlayBGM) {
-    int bgmNo = static_cast<int>(luaL_checkinteger(L, 1));
+    const int bgmNo = static_cast<int>(luaL_checkinteger(L, 1));
     if (bgmNo < 0 || bgmNo >= 512) {
         return luaL_argerror(L, 1, "bgmNo must be in range 0..511");
     }
-    const int result = audio::LoadMappedBgm(GetLuaConnection(L).Owner(), bgmNo);
-    lua_pushinteger(L, result);
+    lua_pushinteger(L, audio::LoadMappedBgm(GetLuaConnection(L).Owner(), bgmNo));
     return 1;
+}
+
+LuaFunction(WinMgr_peekMouseWheelDelta) {
+    lua_pushinteger(L, ui::WindowPeekMouseWheelDelta(GetLuaConnection(L).Owner()));
+    return 1;
+}
+
+LuaFunction(WinMgr_consumeMouseWheelDelta) {
+    ui::WindowConsumeMouseWheelDelta(GetLuaConnection(L).Owner());
+    return 0;
 }
 
 LuaFunction(WinMgr_playFixedBGM) {
@@ -2653,6 +2662,10 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "PlaySe");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_loadAndPlayBGM>);
     lua_setfield(L, -2, "LoadAndPlayBGM");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_peekMouseWheelDelta>);
+    lua_setfield(L, -2, "PeekMouseWheelDelta");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_consumeMouseWheelDelta>);
+    lua_setfield(L, -2, "ConsumeMouseWheelDelta");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_playFixedBGM>);
     lua_setfield(L, -2, "PlayFixedBGM");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_cliSendMsg>);
