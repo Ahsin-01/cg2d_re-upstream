@@ -501,7 +501,10 @@ std::int32_t LoadMappedBgm(session::ClientSession& session, const std::int32_t i
         return -1;
     }
     const auto target = gBgmMapping103DFAC[static_cast<std::size_t>(index)];
-    return target >= 0 && target < 128 ? LoadAndPlayBGM(session, target) : -1;
+    if (target < 0 || target >= 128) {
+        return -1;
+    }
+    return LoadAndPlayBGM(session, static_cast<std::uint32_t>(target));
 }
 
 // 原函数：0x0052C9C0。
