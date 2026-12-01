@@ -32,6 +32,15 @@ static inline constexpr std::array<std::uint8_t, 12> kUppercaseDescription {{
     0xCF, 0xA2, 0xD0, 0xA2, 0xD1, 0x00,
 }};
 
+// 聊天输入栏正文与光标整体右移 50px（见 input/InputCaret.cpp kChatCaretOffsetX），
+// IME 自绘的组合串／候选列表必须用同一偏移，否则中文候选框会偏离输入框。
+static inline constexpr std::int32_t kChatImeOffsetX = 50;
+
+static std::int32_t InputOffsetX(session::ClientSession& session, const input::InputContext* context)
+{
+    return context == &session.UiFrame().native.inputs.chat ? kChatImeOffsetX : 0;
+}
+
 static_assert(sizeof(DWORD) == sizeof(std::uint32_t));
 static_assert(offsetof(CANDIDATELIST, dwCount) == 0x08);
 static_assert(offsetof(CANDIDATELIST, dwSelection) == 0x0C);
@@ -78,7 +87,7 @@ static void DrawCandidateEntry(
     const std::int32_t height = render::GetFontMetrics(fontType).doubleHeight;
     const std::wstring number = std::to_wstring(std::bit_cast<std::int32_t>(pageIndex + 1U));
     const std::int32_t numberWidth = cg::render::TextMeasure(number, fontType);
-    const std::int32_t left = (context->x + targetStart) + oldUnits;
+    const std::int32_t left = (context->x + InputOffsetX(session, context) + targetStart) + oldUnits;
     const std::int32_t top = context->y + height;
     static_cast<void>(render::DrawText2_456670(static_cast<std::int16_t>(left + 5), static_cast<std::int16_t>(top), 4, static_cast<std::int8_t>(fontType), 0, number, 0));
     const CANDIDATELIST* const candidateList = CurrentCandidateList(session);
@@ -184,7 +193,7 @@ void RenderInput_4590E0(session::ClientSession& session)
     const std::int8_t compositionMode = std::bit_cast<std::int8_t>(
         static_cast<std::uint8_t>(compositionModeByte + 1U));
     const std::int32_t compositionY = context->y;
-    const std::int32_t compositionX = context->x;
+    const std::int32_t compositionX = context->x + InputOffsetX(session, context);
     static_cast<void>(render::DrawText2_456670(
         static_cast<std::int16_t>(compositionX), static_cast<std::int16_t>(compositionY), compositionMode,
         static_cast<std::int8_t>(compositionFontType), 0, session.UiFrame().ime.composition, 0));
@@ -194,7 +203,7 @@ void RenderInput_4590E0(session::ClientSession& session)
         session.UiFrame().ime.composition, measureContext->fontType);
     input::InputContext* const boxContext = session.UiFrame().inputState.currentContext;
     const std::int32_t boxY = boxContext->y;
-    const std::int32_t boxX = boxContext->x;
+    const std::int32_t boxX = boxContext->x + InputOffsetX(session, boxContext);
     const std::int32_t boxFontType = boxContext->fontType;
     const std::int32_t boxHeight = render::GetFontMetrics(boxFontType).doubleHeight;
     cg::render::DrawGraphicHover(
@@ -224,7 +233,7 @@ void RenderInput_4590E0(session::ClientSession& session)
     if (foundTarget) {
         input::InputContext* const highlightContext = session.UiFrame().inputState.currentContext;
         const std::int32_t highlightY = highlightContext->y;
-        const std::int32_t highlightX = highlightContext->x;
+        const std::int32_t highlightX = highlightContext->x + InputOffsetX(session, highlightContext);
         const std::int32_t highlightFontType = highlightContext->fontType;
         const std::int32_t highlightHeight = render::GetFontMetrics(highlightFontType).doubleHeight;
         cg::render::DrawGraphicHover(
