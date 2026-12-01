@@ -76,6 +76,7 @@ struct AutoBattlePanelState {
     short lastY = 0;
     int simpleMode = 1;
     bool enabled = false;
+    bool manualOpen = false; // 服务端 reab open：非战斗场景也保持面板。
 };
 
 } // namespace autobattle_detail

@@ -852,6 +852,7 @@ std::int32_t CgConnection::Impl::NetworkDispatch_512E40(
     if (TryDispatchReply<world::HandlePlayerChatReply_50CAE0, I, T, I, I>(head, "zdr", 0x4U)) return 0;
     if (TryDispatchReply<world::HandleSystemChatReply_50CE10, T>(head, "Zd")) return 0;
     if (TryDispatchReply<world::HandleRidingDirectReply_Client, T>(head, "riding")) return 0;
+    if (TryDispatchReply<script::HandleAutoBattleOpenReply_Client, T>(head, "reab")) return 0;
     if (TryDispatchReply<world::HandlePlayerPrimaryStatsReply_509650, T>(head, "aPc")) return 0;
     if (TryDispatchReply<world::HandlePlayerSecondaryStatsReply_509BA0, T>(head, "UU")) return 0;
     if (TryDispatchReply<world::HandlePetPrimaryStatsReply_50A6B0, I, T>(head, "IsSy", 0x4U)) return 0;

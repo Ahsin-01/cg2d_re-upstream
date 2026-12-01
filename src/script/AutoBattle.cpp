@@ -1,5 +1,6 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/platform/Startup.hpp"
 #include "LuaUI.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "../world/BattleState.hpp"
@@ -10,6 +11,7 @@
 #include <process.h>
 #include <random>
 #include <cstdio>
+#include <cstring>
 
 namespace cg::script {
 namespace autobattle_detail {
@@ -493,6 +495,11 @@ struct AutoBattleWindow final : UIWindowInstanceEx {
         : UIWindowInstanceEx(session) {
         window.id = id; window.x = x; window.y = 100;
         window.width = width; window.height = height;
+        if (id == WIN_AUTOBATTLE) {
+            // 完整面板每次创建都按当前窗体尺寸居中，避免总是贴着左上角。
+            window.x = (platform::gWindowWidth - width) / 2;
+            window.y = (platform::gWindowHeight - height) / 2;
+        }
         window.state = WIN_STATE_ACTIVE; window.layer = 4;
         for (int slot = 0; slot < count; ++slot) {
             auto& element = ui::WindowRuntime_AddElement(window, ui::NativeElementKey(slot));
@@ -581,7 +588,12 @@ static void MakeAutoBattle(session::ClientSession& session) {
     panel->AddGraphic(CHK_MAX, 200, 6, 14, 14, 243000, +[](ui::WindowInstance& window, ui::ElementId elementId, int mouse) {
         if (mouse & 1) window.ownerSession->UiFrame().hoverText = L"关闭窗口";
         if (mouse & 2) {
-            MakeAutoBattleSimple(*window.ownerSession);
+            if (window.ownerSession->WorldScene().sceneType == SCENE_BATTLE) {
+                MakeAutoBattleSimple(*window.ownerSession);
+            } else {
+                // 非战斗只允许封包呼出的完整面板，小条不得出现：直接收起并复位手动状态。
+                window.ownerSession->Lua().autoBattlePanel.manualOpen = false;
+            }
             window.state |= WIN_STATE_CLOSE;
             return 1;
         }
@@ -707,14 +719,32 @@ void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::s
     runtime.autoBattleRequireAction = runtime.autoBattleActionCount == 2;
 }
 
+// 服务端自定义 reab|open / reab|close：非战斗状态下呼出或收起自动战斗面板。
+// 呼出时固定使用完整面板（窗口80），忽略 simpleMode 的小条状态。
+std::int32_t HandleAutoBattleOpenReply_Client(cg::network::CgConnection& networkConnection, const char* text)
+{
+    auto& state = networkConnection.Owner().Lua().autoBattlePanel;
+    if (text != nullptr && std::strncmp(text, "open", static_cast<std::uint32_t>(4)) == 0) {
+        state.manualOpen = true;
+        return 0;
+    }
+    if (text != nullptr && std::strncmp(text, "close", static_cast<std::uint32_t>(5)) == 0) {
+        state.manualOpen = false;
+        CgWindowClose(networkConnection.Owner(), WIN_AUTOBATTLE);
+        CgWindowClose(networkConnection.Owner(), WIN_AUTOBATTLE_SIMPLE);
+    }
+    return 0;
+}
+
 void AutoBattleProc(session::ClientSession& session) {
     auto& runtime = session.Lua();
+    auto& state = runtime.autoBattlePanel;
     auto winAutoBattle = GetExtWindowById(session, WIN_AUTOBATTLE);
     auto winAutoBattleSimple = GetExtWindowById(session, WIN_AUTOBATTLE_SIMPLE);
     bool isOpen = winAutoBattle || winAutoBattleSimple;
     if (session.WorldScene().sceneType == SCENE_BATTLE) {
         if (session.WorldScene().sceneState == 1) {
-            runtime.autoBattlePanel.simpleMode = autobattle_detail::SIMPLE_MODE_FULL;
+            state.simpleMode = autobattle_detail::SIMPLE_MODE_FULL;
         }
         if (runtime.autoBattleRequireAction) {
             runtime.autoBattleContext.action[0] = runtime.autoBattleContext.actionNew[0];
@@ -722,26 +752,31 @@ void AutoBattleProc(session::ClientSession& session) {
             runtime.autoBattleActionSetup = true;
             runtime.autoBattleRequireAction = false;
         }
-        if (!isOpen && session.WorldScene().sceneState >= 3 && session.WorldScene().sceneState < 7) {
-            if (runtime.autoBattlePanel.simpleMode) {
+        if (!isOpen && (state.manualOpen
+            || (session.WorldScene().sceneState >= 3 && session.WorldScene().sceneState < 7))) {
+            if (!state.manualOpen && state.simpleMode) {
                 autobattle_detail::MakeAutoBattleSimple(session);
             } else {
                 autobattle_detail::MakeAutoBattle(session);
             }
-        } else if (session.WorldScene().sceneState >= 7) {
+        } else if (!state.manualOpen && session.WorldScene().sceneState >= 7) {
             CgWindowClose(session, WIN_AUTOBATTLE);
             CgWindowClose(session, WIN_AUTOBATTLE_SIMPLE);
         }
-        if (runtime.autoBattlePanel.enabled) {
+        if (state.enabled) {
             autobattle_detail::DoAutoBattle(session);
         }
     }
     if ((session.WorldScene().pendingSceneType >= 0 && session.WorldScene().pendingSceneType != SCENE_BATTLE) || session.WorldScene().sceneType != SCENE_BATTLE) {
-        if (winAutoBattle != nullptr) {
-            CgWindowClose(session, WIN_AUTOBATTLE);
-        }
+        // 非战斗只允许封包呼出的完整面板（窗口80），小条81一律不出现。
         if (winAutoBattleSimple != nullptr) {
             CgWindowClose(session, WIN_AUTOBATTLE_SIMPLE);
+            winAutoBattleSimple = nullptr;
+        }
+        if (state.manualOpen) {
+            if (winAutoBattle == nullptr) autobattle_detail::MakeAutoBattle(session);
+        } else if (winAutoBattle != nullptr) {
+            CgWindowClose(session, WIN_AUTOBATTLE);
         }
     }
 }

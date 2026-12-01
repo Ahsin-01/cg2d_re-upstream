@@ -19,5 +19,7 @@ void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* 
 void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_view packet);
 void ResetAutoBattleActionRecord(session::ClientSession& session);
 void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::string_view packet);
+// 服务端自定义 reab|open / reab|close：非战斗状态下手动呼出或收起自动战斗面板。
+std::int32_t HandleAutoBattleOpenReply_Client(cg::network::CgConnection& networkConnection, const char* text);
 
 } // namespace cg::script
