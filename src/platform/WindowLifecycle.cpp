@@ -1,5 +1,4 @@
 #include "cg/platform/Startup.hpp"
-#include "cg/core/m_log.hpp"
 #include "cg/ui/WindowRuntime.hpp"
 #include "cg/text/Encoding.hpp"
 #include "cg/platform/LegacyWindow.hpp"
@@ -21,7 +20,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <cwchar>
 #include <deque>
 #include <iterator>
 #include <string>
@@ -47,28 +45,10 @@ int SetWindowedDesktopColor()
 // 原 WndInit@0x4669F0；WO01固定窗口模式，保留创建及已有窗口的处理。
 int InitializeWindow(session::ClientSession& session)
 {
-    // R02：首次 WndInit 前解析原进程参数；重建窗口复用已经发布的布局。
+    // 首次创建窗口时应用已解析的尺寸，重建窗口复用布局。
     static bool layoutInitialized = false;
     if (!layoutInitialized) {
-        const wchar_t* const commandLine = gCommandLine.c_str();
-        int width = 0;
-        int height = 0;
-        const wchar_t* option = std::wcsstr(commandLine, L"/width:");
-        if (option == nullptr) {
-            option = std::wcsstr(commandLine, L"/w:");
-        }
-        if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &width) == 1) {
-            gWindowWidth = width;
-        }
-        option = std::wcsstr(commandLine, L"/height:");
-        if (option == nullptr) {
-            option = std::wcsstr(commandLine, L"/h:");
-        }
-        if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &height) == 1) {
-            gWindowHeight = height;
-        }
         ui::InitializeWindowLayout(session);
-        m_log_iw(L"%d %d\n", width, height);
         layoutInitialized = true;
     }
     world::CenterBattleLayoutToWindow(session);

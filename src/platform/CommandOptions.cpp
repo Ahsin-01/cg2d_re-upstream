@@ -226,6 +226,27 @@ bool ConsumeAutoLoginCharacterSlot(network::CgConnection& connection, const std:
     return ret;
 }
 
+static void ParseWindowSizeOptions(const wchar_t* const commandLine)
+{
+    int width = 0;
+    int height = 0;
+    const wchar_t* option = std::wcsstr(commandLine, L"/width:");
+    if (option == nullptr) {
+        option = std::wcsstr(commandLine, L"/w:");
+    }
+    if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &width) == 1) {
+        gWindowWidth = width;
+    }
+    option = std::wcsstr(commandLine, L"/height:");
+    if (option == nullptr) {
+        option = std::wcsstr(commandLine, L"/h:");
+    }
+    if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &height) == 1) {
+        gWindowHeight = height;
+    }
+    m_log_iw(L"%d %d\n", width, height);
+}
+
 // 原 ParseCmdOpt@0x465F00；原参数见 doc/cg2d_command_options.md，A08扩展见ALM01 SPEC。
 __declspec(noinline)
 int ParseCommandOptions(network::CgConnection& connection)
@@ -291,6 +312,8 @@ int ParseCommandOptions(network::CgConnection& connection)
     connection.Owner().WorldScene().sceneType = 1;
     const int result = ParseIpOptions_507C80(gCommandLine.c_str());
     ConsumeAutoLoginCommandLine(connection, 0);
+    // BinLoader 在创建窗口前按同一份启动尺寸选择资源组。
+    ParseWindowSizeOptions(gCommandLine.c_str());
     VM_LIGHT_END
     return result;
 }
