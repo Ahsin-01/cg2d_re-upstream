@@ -3,6 +3,7 @@
 #include "cg/session/ClientSession.hpp"
 #include "cg/session/ClientHost.hpp"
 #include "cg/scene/login/LoginRequest.hpp"
+#include "../platform/SessionWindow.hpp"
 #include "../Yobi/battle_base.hpp"
 #include "cg/world/SceneState.hpp"
 #include "../world/BattleState.hpp"
@@ -313,12 +314,30 @@ static bool CanReadPlayer(session::ClientSession& session)
     const auto& world = session.WorldScene();
     return !session.Lua().shuttingDown && world.player && world.petRecords && world.map.crypt;
 }
+static int PlayerActiveSession(lua_State* L)
+{
+    const auto* ref = static_cast<DataRef*>(luaL_checkudata(L, 1, dataNames[static_cast<int>(DataKind::Player)]));
+    auto id = ref->sessionId;
+    if (id == 0) {
+        // 自动战斗参数绑定调用 VM 的连接，不以当前前台会话替代。
+        const auto& owner = GetLuaConnection(L).Owner();
+        for (const auto& entry : session::GetClientHost().Sessions()) {
+            if (&entry.session == &owner) { id = entry.id; break; }
+        }
+    }
+    lua_pushboolean(L, platform::RequestSessionActivation(id));
+    return 1;
+}
 static int DataIndex(lua_State* L)
 {
     const auto kind = static_cast<DataKind>(lua_tointeger(L, lua_upvalueindex(1)));
     const auto* ref = static_cast<DataRef*>(luaL_checkudata(L, 1, dataNames[static_cast<int>(kind)]));
     const char* name = lua_tostring(L, 2);
     if (!name) { lua_pushnil(L); return 1; }
+    // 方法不依赖玩家数据就绪；已关闭对象仍可调用并得到false。
+    if (kind == DataKind::Player && std::string_view(name) == "ActiveSession") {
+        lua_pushcfunction(L, SafeLuaCall<PlayerActiveSession>); return 1;
+    }
     auto* owner = ref->sessionId == 0 ? &GetLuaConnection(L).Owner()
         : session::GetClientHost().FindSession(ref->sessionId);
     if (!owner || !CanReadPlayer(*owner)) { lua_pushnil(L); return 1; }

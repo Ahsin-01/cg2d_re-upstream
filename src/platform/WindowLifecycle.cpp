@@ -401,12 +401,14 @@ static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAsset
     return assets.DrawIconTexture(renderer, reinterpret_cast<HMODULE>(gInstance), layout.icon);
 }
 
-static void Queue(const Command command)
+static bool Queue(const Command command)
 {
     try {
         gCommands.push_back(command);
+        return true;
     } catch (...) {
         ShowWideMessage(L"无法提交会话操作。", L"确认", MB_OK | MB_ICONERROR);
+        return false;
     }
 }
 
@@ -824,6 +826,18 @@ bool HandleSessionWindowMessage(HWND window, const UINT message, const WPARAM wP
     default:
         return false;
     }
+}
+
+bool RequestSessionActivation(const std::uint64_t sessionId)
+{
+    using namespace session_window_detail;
+    for (auto& entry : session::GetClientHost().Sessions()) {
+        if (entry.id != sessionId) continue;
+        if (!entry.initialized || entry.session.Lua().shuttingDown) return false;
+        // 不略过当前项：队列中先前的选择可能在本请求之前切往其他会话。
+        return Queue({CommandKind::Select, sessionId});
+    }
+    return false;
 }
 
 bool ProcessSessionWindowCommands()

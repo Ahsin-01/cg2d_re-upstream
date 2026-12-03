@@ -17,6 +17,8 @@ bool DrawSessionCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAsset
 void ReleaseSessionCaptionAssets(SessionCaptionAssets* assets) noexcept;
 bool HandleSessionWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, LRESULT& result);
 
+// 接受已初始化且未关闭会话的激活请求；true仅表示入队，实际切换在帧边界进行。
+bool RequestSessionActivation(std::uint64_t sessionId);
 // 窗口回调只排队；主循环消息泵后、遍历会话前处理，最后一项关闭返回false。
 bool ProcessSessionWindowCommands();
 void RefreshSessionWindow();
