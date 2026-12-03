@@ -58,6 +58,7 @@ static int ReadItem(lua_State* L, session::ClientSession& session, int index, st
 }
 static int ReadPlayer(lua_State* L, session::ClientSession& session, std::uint64_t sessionId, std::string_view key, bool allItems)
 {
+    if (key == "isActive") { Push(L, session::GetClientHost().CurrentSession() == &session); return 1; }
     if (key == "sessionId") {
         // 自动战斗参数的内部 ID 为 0，公开字段始终取真实宿主身份。
         for (const auto& entry : session::GetClientHost().Sessions()) {
