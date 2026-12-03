@@ -505,9 +505,9 @@ LRESULT CALLBACK WindowProcedure(
         if (inputSession != nullptr && gWindowActiveState == 2) {
             const std::int16_t wheel = std::bit_cast<std::int16_t>(
                 static_cast<std::uint16_t>(wParam32 >> 16));
-            script::AddLuaMouseWheel(*inputSession, wheel);
-            static_cast<void>(AddLegacyMouseWheelDelta_506DB0(*inputSession,
-                -static_cast<std::int32_t>(wheel)));
+            // 滚轮消息携屏幕坐标；沿既有转换扣除游戏区偏移并换算缩放。
+            const MouseCoordinates coordinates = MapNonClientMouseCoordinates(window, lParam32);
+            script::AddLuaMouseWheel(*inputSession, coordinates.x, coordinates.y, wheel);
         }
         return 0;
 

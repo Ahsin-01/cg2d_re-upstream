@@ -436,15 +436,15 @@ static void PushBattleInfo(session::ClientSession& session, lua_State* L) {
 }
 
 static bool EmitAutoBattle(session::ClientSession& session) {
-    auto* L = GetBattleLuaState(session);
+    auto* L = GetLuaState(session);
     if (!L) return false;
     const int top = lua_gettop(L);
-    lua_getglobal(L, "AutoBattleEvent");
+    if (!LuaPushAutoBattleCallback(session, L)) return false;
     bool accepted = false;
     if (lua_isfunction(L, -1)) {
         PushBattleInfo(session, L); PushPlayer(L);
         if (lua_pcall(L, 2, 1, 0) == 0) accepted = lua_isnumber(L, -1) && lua_tointeger(L, -1) != 0;
-        else m_log_iw(L"[Lua] AutoBattleEvent failed: %hs\n", lua_tostring(L, -1));
+        else m_log_iw(L"[Lua] WinMgr.OnAutoBattleEvent failed: %hs\n", lua_tostring(L, -1));
     }
     lua_settop(L, top);
     return accepted;
@@ -642,7 +642,7 @@ static int LuaCheckedTarget(lua_State* L) {
 
 
 void InitializeAutoBattle(session::ClientSession& session) {
-    auto* L = GetBattleLuaState(session);
+    auto* L = GetLuaState(session);
     const int top = lua_gettop(L);
     lua_pushcfunction(L, SafeLuaCall<autobattle_detail::LuaCheckTarget>); lua_setglobal(L, "CheckTarget");
     lua_pushcfunction(L, SafeLuaCall<autobattle_detail::LuaBattleTime>); lua_setglobal(L, "GetTime");
@@ -653,9 +653,7 @@ void InitializeAutoBattle(session::ClientSession& session) {
     Push(L, (platform::ReadTickCount64() * 5137) ^ static_cast<std::uint64_t>(_getpid()));
     if (lua_pcall(L, 1, 0, 0) != 0) m_log_iw(L"[Lua] randomseed failed: %hs\n", lua_tostring(L, -1));
     lua_settop(L, top);
-    if (luaL_dofile(L, "lua/autobattle_base.lua") != 0)
-        m_log_iw(L"[Lua] autobattle_base failed: %hs\n", lua_tostring(L, -1));
-    lua_settop(L, top);
+    // 默认策略由 luaUI 的 autobattle 模块加载和托管，重载模块不重置随机种子。
 }
 
 void ResetAutoBattleActionRecord(session::ClientSession& session) {
@@ -673,7 +671,7 @@ void ShutdownAutoBattle(session::ClientSession& session) {
 
 // 实际Rg发送前记录手动动作；不占用N01的首匹配注册槽。
 void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::string_view packet) {
-    if (!GetBattleLuaState(networkConnection.Owner()) || networkConnection.Owner().Lua().autoBattlePanel.enabled || !packet.starts_with("Rg ")) return;
+    if (!GetLuaState(networkConnection.Owner()) || networkConnection.Owner().Lua().autoBattlePanel.enabled || !packet.starts_with("Rg ")) return;
     auto& runtime = networkConnection.Owner().Lua();
     switch (networkConnection.Owner().WorldScene().battle.battleType) { case 0: case 2: case 3: case 7: return; default: break; }
     const int count = networkConnection.Owner().WorldScene().battle.skillActionCount + networkConnection.Owner().WorldScene().battle.petActionCount;

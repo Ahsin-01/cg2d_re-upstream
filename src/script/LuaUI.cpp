@@ -1,6 +1,9 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/session/ClientHost.hpp"
 #include "cg/platform/KeyState.hpp"
+#include "cg/platform/LegacyMouse.hpp"
+#include "cg/platform/Startup.hpp"
 #include "LuaUI.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "cg/resource/GraphicInfo.hpp"
@@ -8,10 +11,13 @@
 #include "../world/ChatHistory.hpp"
 #include "../world/WorldMapState.hpp"
 #include <filesystem>
+#include <cmath>
 #include <algorithm>
 #include <iterator>
 #include <ranges>
 #include <unordered_map>
+#include <utility>
+#include <variant>
 #include <cstring>
 #include <cstdio>
 #include <limits>
@@ -75,35 +81,6 @@ struct LuaEventHandleRef {
     LuaEventRegistration* event;
 };
 
-enum class LuaBridgeStateType {
-    Unknown,
-    LuaUI,
-    AutoBattle,
-};
-
-enum class LuaBridgeValueType {
-    String,
-    Number,
-};
-
-struct LuaBridgeValue {
-    LuaBridgeValueType type;
-    std::string stringValue;
-    lua_Number numberValue = 0;
-};
-
-struct LuaBridgeEventRegistration {
-    lua_State* L = nullptr;
-    LuaBridgeStateType stateType = LuaBridgeStateType::Unknown;
-    std::string header;
-    int callbackRef = LUA_REF_NONE;
-    bool active = true;
-};
-
-struct LuaBridgeHandleRef {
-    LuaBridgeEventRegistration* event;
-};
-
 struct WinMgrKeyPressOption {
     int vkMain;
     std::vector<int> vkList;
@@ -127,22 +104,42 @@ enum class WinMgrEventType {
     WindowFocusChanged,
     WindowOpen,
     WindowClose,
+    MouseWheel,
 };
 
 static std::vector<std::shared_ptr<LuaEventRegistration> > gLuaEventRegistrations;
 static std::vector<WinMgrKeyPressOption> gWinMgrKeyPressOptions;
 static std::unordered_map<WinMgrEventType, std::vector<std::shared_ptr<LuaEventRegistration> > > gWinMgrEventOptions;
 
-struct LuaPacketBridgeState {
-    std::vector<std::shared_ptr<LuaBridgeEventRegistration>> bridgeEvents;
+struct LuaPacketEventState {
     std::vector<WinMgrPacketRecvOption> packetRecvOptions;
     std::vector<WinMgrPacketSendOption> packetSendOptions;
-    std::unordered_map<lua_State*, LuaBridgeStateType> bridgeStateTypes;
 };
 
-static LuaPacketBridgeState& PacketBridgeFor(lua_State* L) {
-    auto& state = GetLuaConnection(L).Owner().Lua().packetBridge;
-    if (!state) state = std::make_shared<LuaPacketBridgeState>();
+using LuaSessionMessageAtom = std::variant<std::monostate, std::string, lua_Number, bool>;
+struct LuaSessionMessageData {
+    LuaSessionMessageAtom value;
+    bool isArray = false;
+    std::vector<std::pair<lua_Number, LuaSessionMessageAtom>> elements;
+};
+struct LuaSessionMessage {
+    std::uint64_t senderId;
+    LuaSessionMessageData data;
+};
+struct LuaSessionBridgeState {
+    std::vector<std::shared_ptr<LuaEventRegistration>> receivers;
+    std::vector<LuaSessionMessage> pending;
+};
+
+static LuaSessionBridgeState& SessionBridgeFor(session::ClientSession& session) {
+    auto& state = session.Lua().sessionBridge;
+    if (!state) state = std::make_shared<LuaSessionBridgeState>();
+    return *state;
+}
+
+static LuaPacketEventState& PacketEventsFor(lua_State* L) {
+    auto& state = GetLuaConnection(L).Owner().Lua().packetEvents;
+    if (!state) state = std::make_shared<LuaPacketEventState>();
     return *state;
 }
 
@@ -282,90 +279,164 @@ static void PushEventHandle(lua_State* L, const std::shared_ptr<LuaEventRegistra
     luaL_setmetatable(L, CName(LuaEventHandleRef));
 }
 
-static LuaBridgeStateType LuaBridgeGetStateType(lua_State* L) {
-    const auto& state = GetLuaConnection(L).Owner().Lua().packetBridge;
-    if (!state) {
-        return LuaBridgeStateType::Unknown;
-    }
-    auto it = state->bridgeStateTypes.find(L);
-    if (it == state->bridgeStateTypes.end()) {
-        return LuaBridgeStateType::Unknown;
-    }
-    return it->second;
+bool LuaPushAutoBattleCallback(session::ClientSession& session, lua_State* L) {
+    const auto event = session.Lua().autoBattleEvent;
+    if (session.Lua().shuttingDown || !event || !event->active
+        || event->owner != L || event->callbackRef == LUA_REF_NONE) return false;
+    // 函数入栈后，本次调用不受回调内注销/替换及 registry 编号复用影响。
+    lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
+    if (lua_isfunction(L, -1)) return true;
+    lua_pop(L, 1);
+    return false;
 }
 
-static void LuaBridgeSetStateType(lua_State* L, LuaBridgeStateType stateType) {
-    if (!L) {
-        return;
+LuaFunction(WinMgr_onAutoBattleEvent) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto event = LuaRefEvent(L, 1);
+    PushEventHandle(L, event);
+    auto& current = GetLuaConnection(L).Owner().Lua().autoBattleEvent;
+    // 单处理器沿用原全局函数的替换语义；旧句柄注销不会触及新注册。
+    LuaUnregisterEvent(L, current.get());
+    current = std::move(event);
+    return 1;
+}
+
+static bool ReadSessionMessageAtom(lua_State* L, int index, LuaSessionMessageAtom& value) {
+    switch (lua_type(L, index)) {
+    case LUA_TNIL: value = std::monostate{}; return true;
+    case LUA_TBOOLEAN: value = lua_toboolean(L, index) != 0; return true;
+    case LUA_TNUMBER: value = lua_tonumber(L, index); return true;
+    case LUA_TSTRING: {
+        std::size_t length = 0;
+        const auto* bytes = lua_tolstring(L, index, &length);
+        value = std::string(bytes, length); return true;
     }
-    auto& state = PacketBridgeFor(L);
-    state.bridgeStateTypes[L] = stateType;
-    for (auto& event: state.bridgeEvents) {
-        if (event && event->L == L) {
-            event->stateType = stateType;
+    default: return false;
+    }
+}
+
+static bool ReadSessionMessageData(lua_State* L, int index, LuaSessionMessageData& data) {
+    if (lua_type(L, index) != LUA_TTABLE) return ReadSessionMessageAtom(L, index, data.value);
+    index = LuaAbsIndex(L, index);
+    data.isArray = true;
+    lua_pushnil(L);
+    while (lua_next(L, index)) {
+        const auto key = lua_tonumber(L, -2);
+        LuaSessionMessageAtom value;
+        if (lua_type(L, -2) != LUA_TNUMBER || !std::isfinite(key) || key <= 0 || std::trunc(key) != key
+            || !ReadSessionMessageAtom(L, -1, value)) {
+            lua_pop(L, 2); return false;
         }
+        // 只记录实际正整数键，不按最大下标分配或用 # 猜测 nil 空洞的长度。
+        data.elements.emplace_back(key, std::move(value));
+        lua_pop(L, 1);
     }
-}
-
-static void LuaBridgeSetLuaUIState(lua_State* L) {
-    LuaBridgeSetStateType(L, LuaBridgeStateType::LuaUI);
-}
-
-void LuaBridgeSetAutoBattleState(lua_State* L) {
-    LuaBridgeSetStateType(L, LuaBridgeStateType::AutoBattle);
-}
-
-static bool LuaBridgeCanSendTo(LuaBridgeStateType from, LuaBridgeStateType to) {
-    return (from == LuaBridgeStateType::LuaUI && to == LuaBridgeStateType::AutoBattle)
-        || (from == LuaBridgeStateType::AutoBattle && to == LuaBridgeStateType::LuaUI);
-}
-
-static bool LuaBridgeUnregisterEvent(LuaBridgeEventRegistration* event) {
-    if (!event || !event->active) {
-        return false;
-    }
-    event->active = false;
-    if (event->L) {
-        LuaUnref(event->L, event->callbackRef);
-    }
-    // 句柄仍可查询active；保留注册对象到关闭Lua之前。
     return true;
 }
 
-static void PushBridgeHandle(lua_State* L, const std::shared_ptr<LuaBridgeEventRegistration>& event) {
-    auto data = static_cast<LuaBridgeHandleRef*>(lua_newuserdata(L, sizeof(LuaBridgeHandleRef)));
-    data->event = event.get();
-    luaL_setmetatable(L, CName(LuaBridgeHandleRef));
+static void PushSessionMessageAtom(lua_State* L, const LuaSessionMessageAtom& value) {
+    if (const auto* bytes = std::get_if<std::string>(&value)) lua_pushlstring(L, bytes->data(), bytes->size());
+    else if (const auto* number = std::get_if<lua_Number>(&value)) lua_pushnumber(L, *number);
+    else if (const auto* flag = std::get_if<bool>(&value)) lua_pushboolean(L, *flag);
+    else lua_pushnil(L);
 }
 
-static void LuaBridgePushValue(lua_State* L, const LuaBridgeValue& value) {
-    if (value.type == LuaBridgeValueType::Number) {
-        lua_pushnumber(L, value.numberValue);
-        return;
+static void PushSessionMessageData(lua_State* L, const LuaSessionMessageData& data) {
+    if (!data.isArray) { PushSessionMessageAtom(L, data.value); return; }
+    lua_newtable(L);
+    for (const auto& [key, value] : data.elements) {
+        lua_pushnumber(L, key);
+        PushSessionMessageAtom(L, value);
+        lua_rawset(L, -3);
     }
-    lua_pushlstring(L, value.stringValue.data(), value.stringValue.size());
 }
 
-static void LuaBridgeCallEvent(const std::shared_ptr<LuaBridgeEventRegistration>& event,
-    const std::string& header,
-    const std::vector<LuaBridgeValue>& values) {
-    if (!event || !event->active || !event->L || event->callbackRef == LUA_REF_NONE) {
-        return;
-    }
+LuaFunction(Bridge_sessionOnRecv) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto& session = GetLuaConnection(L).Owner();
+    auto event = LuaRefEvent(L, 1);
+    // registry 引用属于整套 VM，订阅由会话主 state 持有，不保留注册线程指针。
+    event->owner = GetLuaState(session);
+    SessionBridgeFor(session).receivers.push_back(event);
+    PushEventHandle(L, event);
+    return 1;
+}
 
-    lua_State* L = event->L;
-    int top = lua_gettop(L);
-    lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
-    if (lua_isfunction(L, -1)) {
-        lua_pushlstring(L, header.data(), header.size());
-        for (const auto& value: values) {
-            LuaBridgePushValue(L, value);
-        }
-        if (lua_pcall(L, static_cast<int>(values.size() + 1), 0, 0) != 0) {
-            m_log_iw(L"[LUA] call lua Bridge.On error: %hs\n", lua_tostring(L, -1));
+static int SessionSendFailure(lua_State* L, const char* error) {
+    lua_pushboolean(L, false); lua_pushstring(L, error); return 2;
+}
+
+LuaFunction(Bridge_sessionSend) {
+    if (lua_type(L, 1) != LUA_TNUMBER) return SessionSendFailure(L, "sessionId must be a number");
+    const auto targetId = lua_tonumber(L, 1);
+    auto& sender = GetLuaConnection(L).Owner();
+    std::uint64_t senderId = 0;
+    session::ClientSession* target = nullptr;
+    bool initialized = false;
+    for (auto& entry : session::GetClientHost().Sessions()) {
+        if (&entry.session == &sender) senderId = entry.id;
+        if (static_cast<lua_Number>(entry.id) == targetId) { target = &entry.session; initialized = entry.initialized; }
+    }
+    if (!senderId) return SessionSendFailure(L, "sender session is unavailable");
+    if (target == &sender) return SessionSendFailure(L, "cannot send to the same session");
+    if (!target || !initialized || !target->Lua().state || target->Lua().shuttingDown)
+        return SessionSendFailure(L, "target session is unavailable");
+    if (!lua_checkstack(L, 3)) return SessionSendFailure(L, "cannot read message data");
+    LuaSessionMessage message{senderId, {}};
+    if (!ReadSessionMessageData(L, 2, message.data))
+        return SessionSendFailure(L, "data must be string, number, boolean, nil, or a one-dimensional array of these values");
+    // 完整复制后才入队；接收方执行 Lua 时已进入自己的会话更新阶段。
+    SessionBridgeFor(*target).pending.push_back(std::move(message));
+    lua_pushboolean(L, true); lua_pushnil(L); return 2;
+}
+
+static void RegisterSessionBridge(lua_State* L) {
+    lua_newtable(L);
+    lua_pushcfunction(L, SafeLuaCall<Bridge_sessionOnRecv>); lua_setfield(L, -2, "SessionOnRecv");
+    lua_pushcfunction(L, SafeLuaCall<Bridge_sessionSend>); lua_setfield(L, -2, "SessionSend");
+    lua_setglobal(L, "Bridge");
+}
+
+struct LuaSessionMessageDelivery {
+    int callbackRef;
+    const LuaSessionMessage* message;
+};
+
+static int DeliverSessionMessage(lua_State* L) {
+    const auto& delivery = *static_cast<const LuaSessionMessageDelivery*>(lua_touserdata(L, 1));
+    lua_rawgeti(L, LUA_REGISTRYINDEX, delivery.callbackRef);
+    Push(L, delivery.message->senderId);
+    // 在 pcall 保护范围内重建数组；每个订阅各取一份，不共享回调改动。
+    PushSessionMessageData(L, delivery.message->data);
+    lua_call(L, 2, 0);
+    return 0;
+}
+
+void ProcessLuaSessionMessages(session::ClientSession& session) {
+    auto& runtime = session.Lua();
+    const auto state = runtime.sessionBridge;
+    auto* L = runtime.state;
+    if (!state || !L || runtime.shuttingDown) return;
+    std::vector<LuaSessionMessage> pending;
+    pending.swap(state->pending);
+    for (const auto& message : pending) {
+        const auto receivers = state->receivers;
+        for (const auto& event : receivers) {
+            if (runtime.shuttingDown) return;
+            if (!event || !event->active || event->owner != L || event->callbackRef == LUA_REF_NONE) continue;
+            if (!lua_checkstack(L, 2)) {
+                m_log_iw(L"[Lua] Bridge.SessionOnRecv stack unavailable\n");
+                continue;
+            }
+            const int top = lua_gettop(L);
+            LuaSessionMessageDelivery delivery{event->callbackRef, &message};
+            lua_pushcfunction(L, DeliverSessionMessage);
+            lua_pushlightuserdata(L, &delivery);
+            if (lua_pcall(L, 1, 0, 0) != 0)
+                m_log_iw(L"[Lua] Bridge.SessionOnRecv failed: %hs\n", lua_tostring(L, -1));
+            lua_settop(L, top);
         }
     }
-    lua_settop(L, top);
 }
 
 static int LuaRefFunctionField(lua_State* L, int index, const char* field) {
@@ -1945,120 +2016,6 @@ void __declspec(noinline) RegCEventHandle(lua_State* L) {
 
 }
 
-static LuaBridgeHandleRef* CheckBridgeHandleRef(lua_State* L, int index) {
-    return static_cast<LuaBridgeHandleRef*>(luaL_checkudata(L, index, CName(LuaBridgeHandleRef)));
-}
-
-LuaFunctionEx(LuaBridgeHandleRef, Unregister) {
-    auto ref = CheckBridgeHandleRef(L, 1);
-    lua_pushboolean(L, LuaBridgeUnregisterEvent(ref ? ref->event : nullptr));
-    return 1;
-}
-
-LuaFunctionEx(LuaBridgeHandleRef, Index) {
-    auto ref = CheckBridgeHandleRef(L, 1);
-    const char* key = lua_tostring(L, 2);
-    if (!key) {
-        lua_pushnil(L);
-    } else if (strcmp(key, "Unregister") == 0) {
-        lua_pushcfunction(L, LuaCFunction(LuaBridgeHandleRef, Unregister));
-    } else if (strcmp(key, "active") == 0 || strcmp(key, "valid") == 0) {
-        lua_pushboolean(L, ref && ref->event && ref->event->active);
-    } else {
-        lua_pushnil(L);
-    }
-    return 1;
-}
-
-LuaFunctionEx(LuaBridgeHandleRef, ToString) {
-    auto ref = static_cast<LuaBridgeHandleRef*>(lua_touserdata(L, 1));
-    char buff[64] = {0};
-    sprintf(buff, CName(LuaBridgeHandleRef) "_%p", ref ? ref->event : nullptr);
-    lua_pushstring(L, buff);
-    return 1;
-}
-
-void __declspec(noinline) RegCBridgeHandle(lua_State* L) {
-
-    luaL_newmetatable(L, CName(LuaBridgeHandleRef));
-    lua_pushstring(L, "__index");
-    lua_pushcfunction(L, LuaCFunction(LuaBridgeHandleRef, Index));
-    lua_rawset(L, -3);
-    lua_pushstring(L, "__tostring");
-    lua_pushcfunction(L, LuaCFunction(LuaBridgeHandleRef, ToString));
-    lua_rawset(L, -3);
-    lua_settop(L, 0);
-
-}
-
-LuaFunction(Bridge_On) {
-    std::string header = luaL_checkstring(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    LuaBridgeStateType stateType = LuaBridgeGetStateType(L);
-    if (stateType == LuaBridgeStateType::Unknown) {
-        return luaL_error(L, "Bridge only supports luaUI and autoBattle");
-    }
-
-    lua_pushvalue(L, 2);
-    auto event = std::make_shared<LuaBridgeEventRegistration>();
-    event->L = L;
-    event->stateType = stateType;
-    event->header = header;
-    event->callbackRef = luaL_ref(L, LUA_REGISTRYINDEX);
-    PacketBridgeFor(L).bridgeEvents.push_back(event);
-    PushBridgeHandle(L, event);
-    return 1;
-}
-
-LuaFunction(Bridge_Send) {
-    std::string header = luaL_checkstring(L, 1);
-    LuaBridgeStateType stateType = LuaBridgeGetStateType(L);
-    if (stateType == LuaBridgeStateType::Unknown) {
-        return luaL_error(L, "Bridge only supports luaUI and autoBattle");
-    }
-
-    std::vector<LuaBridgeValue> values;
-    int top = lua_gettop(L);
-    for (int i = 2; i <= top; ++i) {
-        int type = lua_type(L, i);
-        if (type == LUA_TNUMBER) {
-            values.push_back({LuaBridgeValueType::Number, {}, lua_tonumber(L, i)});
-        } else if (type == LUA_TSTRING) {
-            size_t len = 0;
-            const char* data = lua_tolstring(L, i, &len);
-            values.push_back({LuaBridgeValueType::String, std::string(data ? data : "", len), 0});
-        } else {
-            return luaL_argerror(L, i, "data must be string or number");
-        }
-    }
-
-    std::vector<std::shared_ptr<LuaBridgeEventRegistration> > events;
-    for (const auto& event: PacketBridgeFor(L).bridgeEvents) {
-        if (!event || !event->active || event->callbackRef == LUA_REF_NONE || event->header != header) {
-            continue;
-        }
-        if (LuaBridgeCanSendTo(stateType, event->stateType)
-            && &GetLuaConnection(L) == &GetLuaConnection(event->L)) {
-            events.push_back(event);
-        }
-    }
-    for (const auto& event: events) {
-        LuaBridgeCallEvent(event, header, values);
-    }
-    return 0;
-}
-
-void RegBridge(lua_State* L) {
-
-    lua_newtable(L);
-    lua_pushcfunction(L, SafeLuaCall<Bridge_On>);
-    lua_setfield(L, -2, "On");
-    lua_pushcfunction(L, SafeLuaCall<Bridge_Send>);
-    lua_setfield(L, -2, "Send");
-    lua_setglobal(L, "Bridge");
-
-}
-
 LuaFunction(WinMgr_newWindow) {
     if (!lua_istable(L, 1)) {
         return luaL_argerror(L, 1, "param is not a table");
@@ -2215,6 +2172,13 @@ void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int scen
         return;
     }
 
+    // 按事件源取稳定 ID，后台场景变化不能借用前台会话身份。
+    const auto& sessions = session::GetClientHost().Sessions();
+    const auto owner = std::find_if(sessions.begin(), sessions.end(),
+        [&session](const auto& entry) { return &entry.session == &session; });
+    if (owner == sessions.end()) return;
+    const auto sessionId = owner->id;
+
     size_t count = options.size();
     for (size_t i = 0; i < count; ++i) {
         auto event = options[i];
@@ -2229,7 +2193,8 @@ void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int scen
         if (lua_isfunction(L, -1)) {
             lua_pushinteger(L, sceneType);
             lua_pushinteger(L, sceneState);
-            if (lua_pcall(L, 2, 0, 0) != 0) {
+            Push(L, sessionId);
+            if (lua_pcall(L, 3, 0, 0) != 0) {
                 m_log_iw(L"[LUA] call lua WinMgr.OnSceneStateChanged error: %hs\n", lua_tostring(L, -1));
             }
         }
@@ -2394,7 +2359,7 @@ LuaFunction(WinMgr_onPacketRecv) {
     std::string header = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     auto event = LuaRefEvent(L, 2);
-    PacketBridgeFor(L).packetRecvOptions.push_back({header, event});
+    PacketEventsFor(L).packetRecvOptions.push_back({header, event});
     PushEventHandle(L, event);
     return 1;
 }
@@ -2403,7 +2368,7 @@ LuaFunction(WinMgr_onPacketSend) {
     std::string header = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     auto event = LuaRefEvent(L, 2);
-    PacketBridgeFor(L).packetSendOptions.push_back({header, event});
+    PacketEventsFor(L).packetSendOptions.push_back({header, event});
     PushEventHandle(L, event);
     return 1;
 }
@@ -2491,6 +2456,40 @@ LuaFunction(WinMgr_onKeyPress) {
     gWinMgrKeyPressOptions.push_back(option);
     PushEventHandle(L, option.event);
     return 1;
+}
+
+LuaFunction(WinMgr_onMouseWheel) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto event = LuaRefEvent(L, 1);
+    WinMgrEventOptions(WinMgrEventType::MouseWheel).push_back(event);
+    PushEventHandle(L, event);
+    return 1;
+}
+
+static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, const LuaMouseWheelEvent& wheel) {
+    // 每条消息快照订阅；允许回调新增/注销事件，不把新订阅插入正在派发的消息。
+    const auto events = WinMgrEventOptions(WinMgrEventType::MouseWheel);
+    for (const auto& event : events) {
+        if (!event || !event->active || event->callbackRef == LUA_REF_NONE
+            || &GetLuaConnection(event->owner).Owner() != &session) continue;
+        lua_State* L = event->owner;
+        const int top = lua_gettop(L);
+        bool handled = false;
+        lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
+        if (lua_isfunction(L, -1)) {
+            lua_pushinteger(L, wheel.x);
+            lua_pushinteger(L, wheel.y);
+            lua_pushinteger(L, wheel.delta);
+            if (lua_pcall(L, 3, 1, 0) != 0) {
+                m_log_iw(L"[LUA] call lua WinMgr.OnMouseWheel error: %hs\n", lua_tostring(L, -1));
+            } else {
+                handled = lua_isboolean(L, -1) && lua_toboolean(L, -1);
+            }
+        }
+        lua_settop(L, top);
+        if (handled) return true;
+    }
+    return false;
 }
 
 LuaFunction(WinMgr_sendPacket) {
@@ -2648,6 +2647,8 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "OnWindowClose");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onSceneStateChanged>);
     lua_setfield(L, -2, "OnSceneStateChanged");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_onAutoBattleEvent>);
+    lua_setfield(L, -2, "OnAutoBattleEvent");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onChatMessage>);
     lua_setfield(L, -2, "OnChatMessage");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onPacketRecv>);
@@ -2656,6 +2657,8 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "OnPacketSend");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onKeyPress>);
     lua_setfield(L, -2, "OnKeyPress");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_onMouseWheel>);
+    lua_setfield(L, -2, "OnMouseWheel");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_sendPacket>);
     lua_setfield(L, -2, "SendPacket");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_playSe>);
@@ -2701,19 +2704,17 @@ void RegisterLuaUI(lua_State* L)
     RegCWindow(L);
     RegisterLuaUIProxy(L);
     RegCEventHandle(L);
-    RegCBridgeHandle(L);
-    RegBridge(L);
+    RegisterSessionBridge(L);
     RegWinMgr(L);
     RegLuaAudio(L);
     RegGraphic(L);
     RegLuaIO(L);
-    if (L == GetLuaState(GetLuaConnection(L).Owner())) LuaBridgeSetLuaUIState(L); else LuaBridgeSetAutoBattleState(L);
 }
 void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* header, char** arguments)
 {
     const auto connection = networkConnection.Id();
     // 先快照注册集合和参数，允许回调注册/注销或重入网络发送。
-    const auto& state = networkConnection.Owner().Lua().packetBridge;
+    const auto& state = networkConnection.Owner().Lua().packetEvents;
     const auto options = state ? state->packetRecvOptions : std::vector<WinMgrPacketRecvOption>{};
     std::vector<std::string> values;
     for (int i = 0; arguments && arguments[i]; ++i) values.emplace_back(arguments[i]);
@@ -2731,7 +2732,7 @@ void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* 
 void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_view packet)
 {
     const auto connection = networkConnection.Id();
-    const auto& state = networkConnection.Owner().Lua().packetBridge;
+    const auto& state = networkConnection.Owner().Lua().packetEvents;
     const auto options = state ? state->packetSendOptions : std::vector<WinMgrPacketSendOption>{};
     std::string matched;
     bool found = false;
@@ -2751,7 +2752,23 @@ void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_vie
         }
     }
 }
-void AddLuaMouseWheel(session::ClientSession& session, int delta) { ui::WindowAddMouseWheelDelta(session, delta); }
+void AddLuaMouseWheel(session::ClientSession& session, int x, int y, int delta)
+{
+    if (delta != 0 && !session.Lua().shuttingDown) session.Lua().pendingMouseWheels.push_back({x, y, delta});
+}
+void ProcessLuaMouseWheel(session::ClientSession& session)
+{
+    std::vector<LuaMouseWheelEvent> pending;
+    pending.swap(session.Lua().pendingMouseWheels);
+    for (const auto& wheel : pending) {
+        if (session.Lua().shuttingDown || !platform::IsSessionInputTarget(session)
+            || platform::gWindowActiveState != 2) return;
+        if (LuaProcessWinMgrMouseWheel(session, wheel)) continue;
+        // 未消费消息沿原双累计合同发布；不清除此前已放行的滚轮。
+        ui::WindowAddMouseWheelDelta(session, wheel.delta);
+        static_cast<void>(platform::AddLegacyMouseWheelDelta_506DB0(session, -wheel.delta));
+    }
+}
 void ShutdownLuaUIEvents(session::ClientSession& session)
 {
     const auto belongsToSession = [&session](const auto& event) {
@@ -2760,13 +2777,9 @@ void ShutdownLuaUIEvents(session::ClientSession& session)
     for (const auto& event : gLuaEventRegistrations) {
         if (belongsToSession(event)) { event->active = false; LuaUnref(event->owner, event->callbackRef); }
     }
-    auto& state = session.Lua().packetBridge;
-    if (state) {
-        for (const auto& event : state->bridgeEvents) {
-            event->active = false;
-            LuaUnref(event->L, event->callbackRef);
-        }
-    }
+    auto& state = session.Lua().packetEvents;
+    session.Lua().autoBattleEvent.reset();
+    session.Lua().sessionBridge.reset();
     std::erase_if(gWinMgrKeyPressOptions, [&](const auto& option) { return belongsToSession(option.event); });
     if (state) {
         state->packetRecvOptions.clear();
@@ -2777,11 +2790,8 @@ void ShutdownLuaUIEvents(session::ClientSession& session)
         it = it->second.empty() ? gWinMgrEventOptions.erase(it) : std::next(it);
     }
     std::erase_if(gLuaEventRegistrations, belongsToSession);
-    if (state) {
-        state->bridgeEvents.clear();
-        state->bridgeStateTypes.clear();
-        state.reset();
-    }
+    state.reset();
+    session.Lua().pendingMouseWheels.clear();
     ui::WindowConsumeMouseWheelDelta(session);
 }
 } // namespace cg::script
