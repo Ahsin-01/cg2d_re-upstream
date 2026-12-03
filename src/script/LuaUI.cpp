@@ -1,5 +1,6 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/session/ClientHost.hpp"
 #include "cg/platform/KeyState.hpp"
 #include "cg/platform/LegacyMouse.hpp"
 #include "cg/platform/Startup.hpp"
@@ -2218,6 +2219,13 @@ void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int scen
         return;
     }
 
+    // 按事件源取稳定 ID，后台场景变化不能借用前台会话身份。
+    const auto& sessions = session::GetClientHost().Sessions();
+    const auto owner = std::find_if(sessions.begin(), sessions.end(),
+        [&session](const auto& entry) { return &entry.session == &session; });
+    if (owner == sessions.end()) return;
+    const auto sessionId = owner->id;
+
     size_t count = options.size();
     for (size_t i = 0; i < count; ++i) {
         auto event = options[i];
@@ -2232,7 +2240,8 @@ void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int scen
         if (lua_isfunction(L, -1)) {
             lua_pushinteger(L, sceneType);
             lua_pushinteger(L, sceneState);
-            if (lua_pcall(L, 2, 0, 0) != 0) {
+            Push(L, sessionId);
+            if (lua_pcall(L, 3, 0, 0) != 0) {
                 m_log_iw(L"[LUA] call lua WinMgr.OnSceneStateChanged error: %hs\n", lua_tostring(L, -1));
             }
         }
