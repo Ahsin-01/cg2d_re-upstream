@@ -8,7 +8,8 @@ struct lua_State;
 
 namespace cg::script {
 
-struct LuaPacketBridgeState;
+struct LuaPacketEventState;
+struct LuaEventRegistration;
 namespace copilot_detail { struct CopilotState; }
 
 // Copilot实际规划状态在原实现构造/析构，会话只持稳定的不透明owner。
@@ -87,14 +88,14 @@ struct LuaMouseWheelEvent {
     int delta;
 };
 
-// 两套 Lua VM 及其关闭门禁属于同一账号会话，关闭前由脚本模块按原顺序释放。
+// 每账号会话共用一套 Lua VM；UI、自动战斗及其回调在关闭前统一释放。
 struct LuaSessionState {
     CopilotRuntimeState copilot {};
-    lua_State* uiState = nullptr;
-    lua_State* battleState = nullptr;
+    lua_State* state = nullptr;
     bool shuttingDown = false;
     std::vector<LuaMouseWheelEvent> pendingMouseWheels; // 保存消息发生时的游戏坐标，主循环逐条派发。
-    std::shared_ptr<LuaPacketBridgeState> packetBridge;
+    std::shared_ptr<LuaPacketEventState> packetEvents;
+    std::shared_ptr<LuaEventRegistration> autoBattleEvent;
     autobattle_detail::AutoBattleContext autoBattleContext {}; // 两条旧动作及本轮新动作。
     int autoBattleActionCount = 0; // 本轮已发送的动作数。
     bool autoBattleRequireAction = false; // 收齐两条后等待采纳。
