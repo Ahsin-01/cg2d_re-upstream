@@ -2504,7 +2504,7 @@ LuaFunction(WinMgr_onMouseWheel) {
     return 1;
 }
 
-static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, int delta) {
+static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, const LuaMouseWheelEvent& wheel) {
     // 每条消息快照订阅；允许回调新增/注销事件，不把新订阅插入正在派发的消息。
     const auto events = WinMgrEventOptions(WinMgrEventType::MouseWheel);
     for (const auto& event : events) {
@@ -2515,8 +2515,10 @@ static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, int delt
         bool handled = false;
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
         if (lua_isfunction(L, -1)) {
-            lua_pushinteger(L, delta);
-            if (lua_pcall(L, 1, 1, 0) != 0) {
+            lua_pushinteger(L, wheel.x);
+            lua_pushinteger(L, wheel.y);
+            lua_pushinteger(L, wheel.delta);
+            if (lua_pcall(L, 3, 1, 0) != 0) {
                 m_log_iw(L"[LUA] call lua WinMgr.OnMouseWheel error: %hs\n", lua_tostring(L, -1));
             } else {
                 handled = lua_isboolean(L, -1) && lua_toboolean(L, -1);
@@ -2775,21 +2777,21 @@ void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_vie
         }
     }
 }
-void AddLuaMouseWheel(session::ClientSession& session, int delta)
+void AddLuaMouseWheel(session::ClientSession& session, int x, int y, int delta)
 {
-    if (delta != 0 && !session.Lua().shuttingDown) session.Lua().pendingMouseWheels.push_back(delta);
+    if (delta != 0 && !session.Lua().shuttingDown) session.Lua().pendingMouseWheels.push_back({x, y, delta});
 }
 void ProcessLuaMouseWheel(session::ClientSession& session)
 {
-    std::vector<int> pending;
+    std::vector<LuaMouseWheelEvent> pending;
     pending.swap(session.Lua().pendingMouseWheels);
-    for (const int delta : pending) {
+    for (const auto& wheel : pending) {
         if (session.Lua().shuttingDown || !platform::IsSessionInputTarget(session)
             || platform::gWindowActiveState != 2) return;
-        if (LuaProcessWinMgrMouseWheel(session, delta)) continue;
+        if (LuaProcessWinMgrMouseWheel(session, wheel)) continue;
         // 未消费消息沿原双累计合同发布；不清除此前已放行的滚轮。
-        ui::WindowAddMouseWheelDelta(session, delta);
-        static_cast<void>(platform::AddLegacyMouseWheelDelta_506DB0(session, -delta));
+        ui::WindowAddMouseWheelDelta(session, wheel.delta);
+        static_cast<void>(platform::AddLegacyMouseWheelDelta_506DB0(session, -wheel.delta));
     }
 }
 void ShutdownLuaUIEvents(session::ClientSession& session)

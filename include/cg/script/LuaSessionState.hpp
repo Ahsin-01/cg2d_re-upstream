@@ -81,13 +81,19 @@ struct AutoBattlePanelState {
 
 } // namespace autobattle_detail
 
+struct LuaMouseWheelEvent {
+    int x;
+    int y;
+    int delta;
+};
+
 // 两套 Lua VM 及其关闭门禁属于同一账号会话，关闭前由脚本模块按原顺序释放。
 struct LuaSessionState {
     CopilotRuntimeState copilot {};
     lua_State* uiState = nullptr;
     lua_State* battleState = nullptr;
     bool shuttingDown = false;
-    std::vector<int> pendingMouseWheels; // 窗口消息只入队，主循环逐条派发后再写默认滚轮累计。
+    std::vector<LuaMouseWheelEvent> pendingMouseWheels; // 保存消息发生时的游戏坐标，主循环逐条派发。
     std::shared_ptr<LuaPacketBridgeState> packetBridge;
     autobattle_detail::AutoBattleContext autoBattleContext {}; // 两条旧动作及本轮新动作。
     int autoBattleActionCount = 0; // 本轮已发送的动作数。
