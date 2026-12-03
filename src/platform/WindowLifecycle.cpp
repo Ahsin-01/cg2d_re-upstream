@@ -845,7 +845,9 @@ bool ProcessSessionWindowCommands()
     using namespace session_window_detail;
     auto& host = session::GetClientHost();
     const bool hadCommands = !gCommands.empty();
-    while (!gCommands.empty()) {
+    // 激活事件回调可以再次请求切换；新请求留到下一帧，避免同帧反复派发。
+    const auto commandCount = gCommands.size();
+    for (std::size_t i = 0; i < commandCount && !gCommands.empty(); ++i) {
         const Command command = gCommands.front();
         gCommands.pop_front();
         if (command.kind == CommandKind::New) {

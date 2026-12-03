@@ -1,6 +1,7 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
 #include "cg/session/ClientHost.hpp"
+#include "cg/script/LuaRuntime.hpp"
 #include "cg/platform/KeyState.hpp"
 #include "cg/platform/LegacyMouse.hpp"
 #include "cg/platform/Startup.hpp"
@@ -100,6 +101,7 @@ struct WinMgrPacketSendOption {
 
 enum class WinMgrEventType {
     SceneStateChanged,
+    SessionActiveStateChange,
     ChatMessage,
     WindowFocusChanged,
     WindowOpen,
@@ -2166,6 +2168,35 @@ static void LuaCallPacketSendEvent(const std::shared_ptr<LuaEventRegistration>& 
     lua_settop(L, top);
 }
 
+void LuaProcessWinMgrSessionActiveStateChange(session::ClientSession& session, bool isActive) noexcept {
+    auto& runtime = session.Lua();
+    auto* L = runtime.state;
+    if (!L || runtime.shuttingDown) return;
+    const auto found = gWinMgrEventOptions.find(WinMgrEventType::SessionActiveStateChange);
+    if (found == gWinMgrEventOptions.end()) return;
+    auto scope = session.Connection().CaptureSession();
+    auto& options = found->second;
+    // 注销只标记失效；固定初始数量，新注册从下次通知生效。
+    const auto count = options.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto event = options[i];
+        if (!event || !event->active || event->owner != L || event->callbackRef == LUA_REF_NONE) continue;
+        if (!lua_checkstack(L, 2)) {
+            m_log_iw(L"[LUA] WinMgr.OnSessionActiveStateChange stack unavailable\n");
+            continue;
+        }
+        const int top = lua_gettop(L);
+        lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
+        if (lua_isfunction(L, -1)) {
+            lua_pushboolean(L, isActive);
+            if (lua_pcall(L, 1, 0, 0) != 0) {
+                m_log_iw(L"[LUA] call lua WinMgr.OnSessionActiveStateChange error: %hs\n", lua_tostring(L, -1));
+            }
+        }
+        lua_settop(L, top);
+    }
+}
+
 void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int sceneType, int sceneState) {
     auto& options = WinMgrEventOptions(WinMgrEventType::SceneStateChanged);
     if (options.empty()) {
@@ -2313,6 +2344,16 @@ int LuaProcessWinMgrChatMessage(session::ClientSession& session, std::wstring_vi
         }
     }
     return 0;
+}
+
+LuaFunction(WinMgr_onSessionActiveStateChange) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto event = LuaRefEvent(L, 1);
+    // registry由同会话协程共享；持主状态，避免注册协程回收后留下悬空owner。
+    event->owner = GetLuaConnection(L).Owner().Lua().state;
+    WinMgrEventOptions(WinMgrEventType::SessionActiveStateChange).push_back(event);
+    PushEventHandle(L, event);
+    return 1;
 }
 
 LuaFunction(WinMgr_onSceneStateChanged) {
@@ -2638,6 +2679,8 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "OnWindowClose");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onSceneStateChanged>);
     lua_setfield(L, -2, "OnSceneStateChanged");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_onSessionActiveStateChange>);
+    lua_setfield(L, -2, "OnSessionActiveStateChange");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onAutoBattleEvent>);
     lua_setfield(L, -2, "OnAutoBattleEvent");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onChatMessage>);
