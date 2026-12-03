@@ -382,8 +382,9 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
             return;
         }
         syncSource = ride != nullptr ? ride : parent;
-        before = gear->direction >= YobiDirection_DownRight && gear->direction <= YobiDirection_DownLeft ? 0 : 1;
-        if (gear->characterAction == CharacterAnimation_Down) {
+        // 骑乘大图会遮住后景翅膀；同层before链逆序消费，保证在主图与骑宠之后绘制。
+        before = ride == nullptr && gear->direction >= YobiDirection_DownRight && gear->direction <= YobiDirection_DownLeft ? 0 : 1;
+        if (ride == nullptr && gear->characterAction == CharacterAnimation_Down) {
             layer = 9; // 4.06层5，对应本线普通地图层10的下一层。
         }
     } else if ((flags & (AnimeActionFlag_Field | AnimeActionFlag_Shield)) != 0) {
@@ -413,10 +414,11 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
             static_cast<std::int16_t>(titleX - graphicX), static_cast<std::int16_t>(titleY - graphicY), &gear->drawMode, 0);
         return;
     }
-    // 4.06@4365A6/43695F：WING共享关联主体的绘制基点，不叠加翅膀动画帧偏移。
-    YobiAction* const origin = (flags & AnimeActionFlag_Wing) != 0 ? (ride != nullptr ? ride : parent) : gear;
-    const std::int32_t x = origin->x + static_cast<std::int16_t>(offsetX) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_X);
-    const std::int32_t y = origin->y + static_cast<std::int16_t>(offsetY) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_Y);
+    // LOCKPOS只跳过人物Coordinate，绘制基点仍取父对象；骑宠的屏幕坐标未在此链同步。
+    // WING/LOCKPOS使用父对象帧原点，普通挂件保留自身帧偏移。
+    YobiAction* const origin = (flags & (AnimeActionFlag_Wing | AnimeActionFlag_LockPos)) != 0 ? parent : gear;
+    const std::int32_t x = parent->x + static_cast<std::int16_t>(offsetX) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_X);
+    const std::int32_t y = parent->y + static_cast<std::int16_t>(offsetY) + GetYobiGraphicOriginOffset_5182B0(origin, YobiGraphicAxis_Y);
     world::DrawGearNormal_46C060(primaryIndex, before, gear->graphicIndex,
         static_cast<std::int16_t>(x), static_cast<std::int16_t>(y), &gear->drawMode, 0, layer);
 }
