@@ -644,9 +644,7 @@ void InitializeAutoBattle(session::ClientSession& session) {
     Push(L, (platform::ReadTickCount64() * 5137) ^ static_cast<std::uint64_t>(_getpid()));
     if (lua_pcall(L, 1, 0, 0) != 0) m_log_iw(L"[Lua] randomseed failed: %hs\n", lua_tostring(L, -1));
     lua_settop(L, top);
-    if (luaL_dofile(L, "lua/autobattle_base.lua") != 0)
-        m_log_iw(L"[Lua] autobattle_base failed: %hs\n", lua_tostring(L, -1));
-    lua_settop(L, top);
+    // 默认策略由 luaUI 的 autobattle 模块加载和托管，重载模块不重置随机种子。
 }
 
 void ResetAutoBattleActionRecord(session::ClientSession& session) {
