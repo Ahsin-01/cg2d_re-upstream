@@ -57,6 +57,13 @@ static int ReadItem(lua_State* L, session::ClientSession& session, int index, st
 }
 static int ReadPlayer(lua_State* L, session::ClientSession& session, std::uint64_t sessionId, std::string_view key, bool allItems)
 {
+    if (key == "sessionId") {
+        // 自动战斗参数的内部 ID 为 0，公开字段始终取真实宿主身份。
+        for (const auto& entry : session::GetClientHost().Sessions()) {
+            if (&entry.session == &session) { Push(L, entry.id); return 1; }
+        }
+        lua_pushnil(L); return 1;
+    }
     const auto& login = session.Connection().LoginRequests();
     if (key == "account") { Push(L, login.account); return 1; }
     if (key == "charSide") { Push(L, login.selectedCharacterIndex); return 1; }
