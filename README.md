@@ -59,8 +59,8 @@
 ### 网络与崩溃诊断
 
 - 心跳 `DE` 每 60 秒一次（盲发，不检查回包）；空闲 30 秒以上补发一次 `nr` 探测。
-- 瞬时网络错误（`WSAENETRESET` / `WSAETIMEDOUT` / `WSAENOBUFS` / `WSAEINTR`）容忍连续 3 次、2000ms 内不断线，
-  期间每 300ms 重试；`RST`、`FIN`、`WSAECONNABORTED` 仍立即断线。断线后无自动重连。
+- 瞬时网络错误（`WSAENETRESET` / `WSAETIMEDOUT` / `WSAENOBUFS` / `WSAEINTR`）最多重试 3 次，
+  每次延后 300ms 重试，收到数据立即清零；`RST`、`FIN`、`WSAECONNRESET`、`WSAECONNABORTED` 仍立即断线。断线后无自动重连。
 - 崩溃转储写到 exe 所在目录（Release 版也生效）：
   `cg2d_crash_*.dmp`（未处理异常）、`cg2d_assert_*.dmp`（调试断言）、
   `cg2d_graphic_*.dmp`（图档解码失败）、`cg2d_hang_*.dmp`（主循环 20 秒无响应）。
