@@ -9,6 +9,7 @@ struct lua_State;
 namespace cg::script {
 
 struct LuaPacketEventState;
+struct LuaSessionBridgeState;
 struct LuaEventRegistration;
 namespace copilot_detail { struct CopilotState; }
 
@@ -95,6 +96,7 @@ struct LuaSessionState {
     bool shuttingDown = false;
     std::vector<LuaMouseWheelEvent> pendingMouseWheels; // 保存消息发生时的游戏坐标，主循环逐条派发。
     std::shared_ptr<LuaPacketEventState> packetEvents;
+    std::shared_ptr<LuaSessionBridgeState> sessionBridge;
     std::shared_ptr<LuaEventRegistration> autoBattleEvent;
     autobattle_detail::AutoBattleContext autoBattleContext {}; // 两条旧动作及本轮新动作。
     int autoBattleActionCount = 0; // 本轮已发送的动作数。

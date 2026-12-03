@@ -11,10 +11,13 @@
 #include "../world/ChatHistory.hpp"
 #include "../world/WorldMapState.hpp"
 #include <filesystem>
+#include <cmath>
 #include <algorithm>
 #include <iterator>
 #include <ranges>
 #include <unordered_map>
+#include <utility>
+#include <variant>
 #include <cstring>
 #include <cstdio>
 #include <limits>
@@ -112,6 +115,27 @@ struct LuaPacketEventState {
     std::vector<WinMgrPacketRecvOption> packetRecvOptions;
     std::vector<WinMgrPacketSendOption> packetSendOptions;
 };
+
+using LuaSessionMessageAtom = std::variant<std::monostate, std::string, lua_Number, bool>;
+struct LuaSessionMessageData {
+    LuaSessionMessageAtom value;
+    bool isArray = false;
+    std::vector<std::pair<lua_Number, LuaSessionMessageAtom>> elements;
+};
+struct LuaSessionMessage {
+    std::uint64_t senderId;
+    LuaSessionMessageData data;
+};
+struct LuaSessionBridgeState {
+    std::vector<std::shared_ptr<LuaEventRegistration>> receivers;
+    std::vector<LuaSessionMessage> pending;
+};
+
+static LuaSessionBridgeState& SessionBridgeFor(session::ClientSession& session) {
+    auto& state = session.Lua().sessionBridge;
+    if (!state) state = std::make_shared<LuaSessionBridgeState>();
+    return *state;
+}
 
 static LuaPacketEventState& PacketEventsFor(lua_State* L) {
     auto& state = GetLuaConnection(L).Owner().Lua().packetEvents;
@@ -275,6 +299,144 @@ LuaFunction(WinMgr_onAutoBattleEvent) {
     LuaUnregisterEvent(L, current.get());
     current = std::move(event);
     return 1;
+}
+
+static bool ReadSessionMessageAtom(lua_State* L, int index, LuaSessionMessageAtom& value) {
+    switch (lua_type(L, index)) {
+    case LUA_TNIL: value = std::monostate{}; return true;
+    case LUA_TBOOLEAN: value = lua_toboolean(L, index) != 0; return true;
+    case LUA_TNUMBER: value = lua_tonumber(L, index); return true;
+    case LUA_TSTRING: {
+        std::size_t length = 0;
+        const auto* bytes = lua_tolstring(L, index, &length);
+        value = std::string(bytes, length); return true;
+    }
+    default: return false;
+    }
+}
+
+static bool ReadSessionMessageData(lua_State* L, int index, LuaSessionMessageData& data) {
+    if (lua_type(L, index) != LUA_TTABLE) return ReadSessionMessageAtom(L, index, data.value);
+    index = LuaAbsIndex(L, index);
+    data.isArray = true;
+    lua_pushnil(L);
+    while (lua_next(L, index)) {
+        const auto key = lua_tonumber(L, -2);
+        LuaSessionMessageAtom value;
+        if (lua_type(L, -2) != LUA_TNUMBER || !std::isfinite(key) || key <= 0 || std::trunc(key) != key
+            || !ReadSessionMessageAtom(L, -1, value)) {
+            lua_pop(L, 2); return false;
+        }
+        // 只记录实际正整数键，不按最大下标分配或用 # 猜测 nil 空洞的长度。
+        data.elements.emplace_back(key, std::move(value));
+        lua_pop(L, 1);
+    }
+    return true;
+}
+
+static void PushSessionMessageAtom(lua_State* L, const LuaSessionMessageAtom& value) {
+    if (const auto* bytes = std::get_if<std::string>(&value)) lua_pushlstring(L, bytes->data(), bytes->size());
+    else if (const auto* number = std::get_if<lua_Number>(&value)) lua_pushnumber(L, *number);
+    else if (const auto* flag = std::get_if<bool>(&value)) lua_pushboolean(L, *flag);
+    else lua_pushnil(L);
+}
+
+static void PushSessionMessageData(lua_State* L, const LuaSessionMessageData& data) {
+    if (!data.isArray) { PushSessionMessageAtom(L, data.value); return; }
+    lua_newtable(L);
+    for (const auto& [key, value] : data.elements) {
+        lua_pushnumber(L, key);
+        PushSessionMessageAtom(L, value);
+        lua_rawset(L, -3);
+    }
+}
+
+LuaFunction(Bridge_sessionOnRecv) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto& session = GetLuaConnection(L).Owner();
+    auto event = LuaRefEvent(L, 1);
+    // registry 引用属于整套 VM，订阅由会话主 state 持有，不保留注册线程指针。
+    event->owner = GetLuaState(session);
+    SessionBridgeFor(session).receivers.push_back(event);
+    PushEventHandle(L, event);
+    return 1;
+}
+
+static int SessionSendFailure(lua_State* L, const char* error) {
+    lua_pushboolean(L, false); lua_pushstring(L, error); return 2;
+}
+
+LuaFunction(Bridge_sessionSend) {
+    if (lua_type(L, 1) != LUA_TNUMBER) return SessionSendFailure(L, "sessionId must be a number");
+    const auto targetId = lua_tonumber(L, 1);
+    auto& sender = GetLuaConnection(L).Owner();
+    std::uint64_t senderId = 0;
+    session::ClientSession* target = nullptr;
+    bool initialized = false;
+    for (auto& entry : session::GetClientHost().Sessions()) {
+        if (&entry.session == &sender) senderId = entry.id;
+        if (static_cast<lua_Number>(entry.id) == targetId) { target = &entry.session; initialized = entry.initialized; }
+    }
+    if (!senderId) return SessionSendFailure(L, "sender session is unavailable");
+    if (target == &sender) return SessionSendFailure(L, "cannot send to the same session");
+    if (!target || !initialized || !target->Lua().state || target->Lua().shuttingDown)
+        return SessionSendFailure(L, "target session is unavailable");
+    if (!lua_checkstack(L, 3)) return SessionSendFailure(L, "cannot read message data");
+    LuaSessionMessage message{senderId, {}};
+    if (!ReadSessionMessageData(L, 2, message.data))
+        return SessionSendFailure(L, "data must be string, number, boolean, nil, or a one-dimensional array of these values");
+    // 完整复制后才入队；接收方执行 Lua 时已进入自己的会话更新阶段。
+    SessionBridgeFor(*target).pending.push_back(std::move(message));
+    lua_pushboolean(L, true); lua_pushnil(L); return 2;
+}
+
+static void RegisterSessionBridge(lua_State* L) {
+    lua_newtable(L);
+    lua_pushcfunction(L, SafeLuaCall<Bridge_sessionOnRecv>); lua_setfield(L, -2, "SessionOnRecv");
+    lua_pushcfunction(L, SafeLuaCall<Bridge_sessionSend>); lua_setfield(L, -2, "SessionSend");
+    lua_setglobal(L, "Bridge");
+}
+
+struct LuaSessionMessageDelivery {
+    int callbackRef;
+    const LuaSessionMessage* message;
+};
+
+static int DeliverSessionMessage(lua_State* L) {
+    const auto& delivery = *static_cast<const LuaSessionMessageDelivery*>(lua_touserdata(L, 1));
+    lua_rawgeti(L, LUA_REGISTRYINDEX, delivery.callbackRef);
+    Push(L, delivery.message->senderId);
+    // 在 pcall 保护范围内重建数组；每个订阅各取一份，不共享回调改动。
+    PushSessionMessageData(L, delivery.message->data);
+    lua_call(L, 2, 0);
+    return 0;
+}
+
+void ProcessLuaSessionMessages(session::ClientSession& session) {
+    auto& runtime = session.Lua();
+    const auto state = runtime.sessionBridge;
+    auto* L = runtime.state;
+    if (!state || !L || runtime.shuttingDown) return;
+    std::vector<LuaSessionMessage> pending;
+    pending.swap(state->pending);
+    for (const auto& message : pending) {
+        const auto receivers = state->receivers;
+        for (const auto& event : receivers) {
+            if (runtime.shuttingDown) return;
+            if (!event || !event->active || event->owner != L || event->callbackRef == LUA_REF_NONE) continue;
+            if (!lua_checkstack(L, 2)) {
+                m_log_iw(L"[Lua] Bridge.SessionOnRecv stack unavailable\n");
+                continue;
+            }
+            const int top = lua_gettop(L);
+            LuaSessionMessageDelivery delivery{event->callbackRef, &message};
+            lua_pushcfunction(L, DeliverSessionMessage);
+            lua_pushlightuserdata(L, &delivery);
+            if (lua_pcall(L, 1, 0, 0) != 0)
+                m_log_iw(L"[Lua] Bridge.SessionOnRecv failed: %hs\n", lua_tostring(L, -1));
+            lua_settop(L, top);
+        }
+    }
 }
 
 static int LuaRefFunctionField(lua_State* L, int index, const char* field) {
@@ -2529,6 +2691,7 @@ void RegisterLuaUI(lua_State* L)
     RegCWindow(L);
     RegisterLuaUIProxy(L);
     RegCEventHandle(L);
+    RegisterSessionBridge(L);
     RegWinMgr(L);
     RegLuaAudio(L);
     RegGraphic(L);
@@ -2603,6 +2766,7 @@ void ShutdownLuaUIEvents(session::ClientSession& session)
     }
     auto& state = session.Lua().packetEvents;
     session.Lua().autoBattleEvent.reset();
+    session.Lua().sessionBridge.reset();
     std::erase_if(gWinMgrKeyPressOptions, [&](const auto& option) { return belongsToSession(option.event); });
     if (state) {
         state->packetRecvOptions.clear();
