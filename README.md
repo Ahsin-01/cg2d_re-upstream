@@ -122,14 +122,7 @@
 
 ### Lua 扩展接口
 
-`luaUI` 模块可通过 `WinMgr` 读取鼠标滚轮增量，用于自绘 UI 的滚轮交互：
-
-| 接口 | 说明 |
-| --- | --- |
-| `WinMgr.PeekMouseWheelDelta()` | 读取本帧累计滚轮增量（上正下负），不消费 |
-| `WinMgr.ConsumeMouseWheelDelta()` | 消费本帧滚轮增量，避免同一次滚动被多个元素响应 |
-
-实现在 `src/script/LuaUI.cpp`，接口文档见 luaUI 仓库 `doc/WinMgr.lua`。
+`luaUI` 模块通过 `WinMgr.OnMouseWheel(callback)` 接收垂直滚轮事件，回调参数为 `x, y, delta`（上正下负，一档 120）；回调返回 `true` 才拦截该条滚轮并跳过原生列表/地图的默认滚动，返回 `false`/`nil` 则继续后续订阅与默认滚动。实现在 `src/script/LuaUI.cpp`，接口文档见 luaUI 仓库 `doc/WinMgr.lua`。
 
 
 ## 项目目录

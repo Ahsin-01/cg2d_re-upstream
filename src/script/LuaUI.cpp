@@ -2550,16 +2550,6 @@ LuaFunction(WinMgr_loadAndPlayBGM) {
     return 1;
 }
 
-LuaFunction(WinMgr_peekMouseWheelDelta) {
-    lua_pushinteger(L, ui::WindowPeekMouseWheelDelta(GetLuaConnection(L).Owner()));
-    return 1;
-}
-
-LuaFunction(WinMgr_consumeMouseWheelDelta) {
-    ui::WindowConsumeMouseWheelDelta(GetLuaConnection(L).Owner());
-    return 0;
-}
-
 LuaFunction(WinMgr_playFixedBGM) {
     int type = static_cast<int>(luaL_checkinteger(L, 1));
     if (type < 0 || type > 1) {
@@ -2665,10 +2655,6 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "PlaySe");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_loadAndPlayBGM>);
     lua_setfield(L, -2, "LoadAndPlayBGM");
-    lua_pushcfunction(L, SafeLuaCall<WinMgr_peekMouseWheelDelta>);
-    lua_setfield(L, -2, "PeekMouseWheelDelta");
-    lua_pushcfunction(L, SafeLuaCall<WinMgr_consumeMouseWheelDelta>);
-    lua_setfield(L, -2, "ConsumeMouseWheelDelta");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_playFixedBGM>);
     lua_setfield(L, -2, "PlayFixedBGM");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_cliSendMsg>);
