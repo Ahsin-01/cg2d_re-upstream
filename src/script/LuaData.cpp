@@ -344,6 +344,17 @@ static int PlayerGetByIndex(lua_State* L)
     }
     lua_pushnil(L); return 1;
 }
+static int PlayerGetBySessionId(lua_State* L)
+{
+    const lua_Number id = luaL_checknumber(L, 1);
+    for (auto& entry : session::GetClientHost().Sessions()) {
+        if (static_cast<lua_Number>(entry.id) != id) continue;
+        if (CanReadPlayer(entry.session)) PushData(L, DataKind::Player, 0, 0, entry.id, true);
+        else lua_pushnil(L);
+        return 1;
+    }
+    lua_pushnil(L); return 1;
+}
 static int PlayerGetByAccount(lua_State* L)
 {
     std::size_t length = 0;
@@ -385,6 +396,7 @@ void RegisterLuaData(lua_State* L)
     lua_newtable(L);
     lua_pushcfunction(L, SafeLuaCall<PlayerGetByAccount>); lua_setfield(L, -2, "GetByAccount");
     lua_pushcfunction(L, SafeLuaCall<PlayerGetByIndex>); lua_setfield(L, -2, "GetByIndex");
+    lua_pushcfunction(L, SafeLuaCall<PlayerGetBySessionId>); lua_setfield(L, -2, "GetBySessionId");
     lua_newtable(L);
     lua_pushcfunction(L, SafeLuaCall<PlayerIndex>); lua_setfield(L, -2, "__index");
     lua_setmetatable(L, -2); lua_setglobal(L, "Player");
