@@ -102,7 +102,8 @@ void Update(session::ClientSession& session)
         detail::RenderChara_521F20(session);
         return;
     }
-    case 4:
+    case 4: {
+        const ui::LegacyUiLayoutScope layout;
         session.WorldScene().frameBackgroundMode = 0;
         input::ProcessKeyInput_4596D0(session);
         character_select::detail::ProcessCreationScene_4626A0(session.Connection(), 1);
@@ -111,6 +112,7 @@ void Update(session::ClientSession& session)
         detail::RenderInput_4590E0(session);
         cg::input::DrawAndAdvanceInputCaret_44A410(session);
         return;
+    }
     case 5:
         session.WorldScene().frameBackgroundMode = 0;
         if (login::detail::BindSessionSavedAccount(session)) {
