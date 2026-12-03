@@ -57,6 +57,19 @@ static int ReadItem(lua_State* L, session::ClientSession& session, int index, st
 }
 static int ReadPlayer(lua_State* L, session::ClientSession& session, std::uint64_t sessionId, std::string_view key, bool allItems)
 {
+    const auto& login = session.Connection().LoginRequests();
+    if (key == "account") { Push(L, login.account); return 1; }
+    if (key == "charSide") { Push(L, login.selectedCharacterIndex); return 1; }
+    if (key == "serverIndex") { Push(L, login.selectedServerIndex); return 1; }
+    if (key == "isLogin") {
+        // 9为地图、10为战斗；账号验证或旧登录回复不能代表角色仍在游戏内。
+        const auto sceneType = session.WorldScene().sceneType;
+        Push(L, (sceneType == 9 || sceneType == 10)
+            && session.Connection().IoEnabled() && !session.Disconnected());
+        return 1;
+    }
+    if (key == "sceneType") { Push(L, session.WorldScene().sceneType); return 1; }
+    if (key == "sceneState") { Push(L, session.WorldScene().sceneState); return 1; }
     auto& p = (*session.WorldScene().player);
     if (key == "tribeType") { Push(L, p.value00); return 1; }
     if (key == "lv") { Push(L, p.level); return 1; }
