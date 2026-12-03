@@ -168,7 +168,7 @@ struct CgTransport::Impl {
         bool peerClosing = false;
         int closeError = 0;
         constexpr unsigned kReceiveRetryLimit = 3;
-        constexpr std::uint64_t kReceiveRetryDelayMs = 100;
+        constexpr std::uint64_t kReceiveRetryDelayMs = 300;
         unsigned receiveRetries = 0;
         std::uint64_t receiveRetryTick = 0;
         // 首次接收失败后额外尝试三次；只延后接收，发送与取消仍由原事件循环处理。
