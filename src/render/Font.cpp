@@ -494,7 +494,10 @@ std::vector<std::wstring> Font::split(const std::wstring_view text, const std::i
         std::size_t end = start;
         while (end < contents.size() && contents[end] != '\r' && contents[end] != '\n') {
             const std::size_t next = cg::text::Next(contents, end);
-            if (end > start && width > 0 && measure(contents.c_str() + start, fontType, static_cast<std::int32_t>(next - start)) > width) { break; }
+            // 显式带长度构造视图：裸指针会每次wcslen扫到行尾，分行退化为O(n²)并卡死主循环。
+            if (end > start && width > 0
+                && measure(std::wstring_view(contents.data() + start, contents.size() - start),
+                       fontType, static_cast<std::int32_t>(next - start)) > width) { break; }
             end = next;
         }
         lines.emplace_back(contents.substr(start, end - start));

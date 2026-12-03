@@ -26,6 +26,7 @@
 #include "cg/scene/login/LoginRequest.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "cg/platform/CommandOptions.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "cg/platform/LegacyCryptInt.hpp"
 #include "cg/platform/LegacyCursor.hpp"
 #include "cg/platform/LegacyMouse.hpp"
@@ -8550,6 +8551,11 @@ std::int32_t HandleSystemChatReply_50CE10(cg::network::CgConnection& connection,
         static_cast<void>(audio::PlaySe_52C450(connection.Owner(), sound, 320));
     }
     AppendChatMessage_44B050(connection.Owner(), cg::text::FromGbkWide(source).c_str(), 4, 3, 2);
+    // 超长系统文本会拖慢聊天历史绘制，超过500字节先打标记便于回溯。
+    const std::size_t textLength = std::strlen(source);
+    if (textLength > 500) {
+        cg::platform::LogClientEvent("[SUSPECT] CHAT Zd bytes=%zu", textLength);
+    }
     const std::int32_t soundEnabled = platform::gChatNotificationSoundEnabled_554644;
     if (soundEnabled != 0) {
         return audio::PlaySe_52C450(connection.Owner(), 74, 320);
@@ -8682,6 +8688,11 @@ void HandlePlayerChatReply_50CAE0(cg::network::CgConnection& networkConnection, 
     char source[2024];
     network::ExtractDelimitedField_52CED0(payload, '|', 2, 2023, source);
     input::UnescapeLegacyTextAndNotify_52D2F0(source);
+    // 超长玩家文本同样会拖慢聊天历史绘制，超过500字节先打标记。
+    const std::size_t textLength = std::strlen(source);
+    if (textLength > 500) {
+        cg::platform::LogClientEvent("[SUSPECT] CHAT zdr bytes=%zu", textLength);
+    }
     const std::wstring snapshot = cg::text::FromGbkWide(source);
     std::int32_t drawColor = color;
     std::int32_t drawFont = font;

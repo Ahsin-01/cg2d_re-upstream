@@ -3,6 +3,8 @@
 #include "cg/script/LuaRuntime.hpp"
 #include "cg/session/ClientSession.hpp"
 #include "cg/platform/ClientEventLog.hpp"
+
+#include <Windows.h>
 #include <utility>
 
 namespace cg::ui {
@@ -201,9 +203,14 @@ void WindowRuntime_UpdateScene(session::ClientSession& session)
     auto& frame = session.UiFrame();
     const int scene = session.WorldScene().sceneType, state = session.WorldScene().sceneState;
     if (scene != frame.lastScene || state != frame.lastSceneState) {
+        const std::uint64_t now = static_cast<std::uint64_t>(::GetTickCount64());
+        const std::uint64_t dwell = frame.lastSceneTick != 0 ? now - frame.lastSceneTick : 0;
+        frame.lastSceneTick = now;
         frame.lastScene = scene;
         frame.lastSceneState = state;
-        cg::platform::LogClientEvent("SCENE type=%d state=%d", scene, state);
+        // dwell为该状态停留毫秒数，能直接看出战斗/地图哪一段开始变慢。
+        cg::platform::LogClientEvent("SCENE type=%d state=%d dwell=%llu", scene, state,
+            static_cast<unsigned long long>(dwell));
         script::LuaProcessWinMgrSceneStateChanged(session, scene, state);
     }
 }

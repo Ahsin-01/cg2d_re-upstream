@@ -3,8 +3,11 @@
 #include "cg/render/Font.hpp"
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/platform/LegacyMouse.hpp"
+#include "cg/platform/ClientEventLog.hpp"
 #include "../WindowRuntimeInternal.hpp"
 #include "../../world/ChatHistory.hpp"
+
+#include <Windows.h>
 
 namespace cg::ui {
 
@@ -993,9 +996,26 @@ void WindowChat_DrawFixedWidthInput(session::ClientSession& session, input::Inpu
 }
 
 // CLD01：原字节分行/逆序绘制与现场尺寸取样；见doc/cg2d_chat_log_line_drawing_spec.md。
+// 卡顿探针：单帧聊天历史绘制超过50ms才落盘一次，记录可见条数与最长文本长度。
+struct ChatHistoryDrawProbe {
+    std::uint64_t startTick = static_cast<std::uint64_t>(::GetTickCount64());
+    std::int32_t visibleRecords = 0;
+    std::size_t longestChars = 0;
+    ~ChatHistoryDrawProbe()
+    {
+        const std::uint64_t elapsed = static_cast<std::uint64_t>(::GetTickCount64()) - startTick;
+        if (elapsed >= 50) {
+            cg::platform::LogClientEvent("CHAT DRAW slow ms=%llu records=%d longest=%zu",
+                static_cast<unsigned long long>(elapsed), static_cast<int>(visibleRecords),
+                longestChars);
+        }
+    }
+};
+
 // 原函数：0x004A7750。
 void WindowChat_DrawHistory(session::ClientSession& session, const std::int32_t x, const std::int32_t y)
 {
+    ChatHistoryDrawProbe probe;
     auto& chatDisplay = session.WorldScene().chatDisplay;
     auto& chatWindow = session.UiFrame().native.chat;
     std::int32_t totalHeight = 0;
@@ -1038,6 +1058,8 @@ void WindowChat_DrawHistory(session::ClientSession& session, const std::int32_t 
             continue;
         }
         const auto& contents = source.text;
+        ++probe.visibleRecords;
+        if (contents.size() > probe.longestChars) probe.longestChars = contents.size();
         const auto rows = render::Font::split(contents, source.fontType, width);
         const std::int32_t lineCount = static_cast<std::int32_t>(rows.size());
 

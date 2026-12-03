@@ -72,6 +72,7 @@ struct UiFrameRuntimeState {
     WindowElementRef focusedInput {};
     std::int32_t lastScene = -1;
     std::int32_t lastSceneState = -1;
+    std::uint64_t lastSceneTick = 0; // 上一次场景切换的tick，用于记录各状态停留时长。
     input::InputContext* reportedContext = nullptr;
     std::wstring reportedText;
     bool reportedFailure = false;
