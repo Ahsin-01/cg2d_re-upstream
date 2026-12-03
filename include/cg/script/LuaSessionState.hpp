@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <vector>
 
 struct lua_State;
 
@@ -86,6 +87,7 @@ struct LuaSessionState {
     lua_State* uiState = nullptr;
     lua_State* battleState = nullptr;
     bool shuttingDown = false;
+    std::vector<int> pendingMouseWheels; // 窗口消息只入队，主循环逐条派发后再写默认滚轮累计。
     std::shared_ptr<LuaPacketBridgeState> packetBridge;
     autobattle_detail::AutoBattleContext autoBattleContext {}; // 两条旧动作及本轮新动作。
     int autoBattleActionCount = 0; // 本轮已发送的动作数。

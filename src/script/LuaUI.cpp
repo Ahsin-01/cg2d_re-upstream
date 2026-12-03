@@ -1,6 +1,8 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
 #include "cg/platform/KeyState.hpp"
+#include "cg/platform/LegacyMouse.hpp"
+#include "cg/platform/Startup.hpp"
 #include "LuaUI.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "cg/resource/GraphicInfo.hpp"
@@ -127,6 +129,7 @@ enum class WinMgrEventType {
     WindowFocusChanged,
     WindowOpen,
     WindowClose,
+    MouseWheel,
 };
 
 static std::vector<std::shared_ptr<LuaEventRegistration> > gLuaEventRegistrations;
@@ -2493,6 +2496,38 @@ LuaFunction(WinMgr_onKeyPress) {
     return 1;
 }
 
+LuaFunction(WinMgr_onMouseWheel) {
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    auto event = LuaRefEvent(L, 1);
+    WinMgrEventOptions(WinMgrEventType::MouseWheel).push_back(event);
+    PushEventHandle(L, event);
+    return 1;
+}
+
+static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, int delta) {
+    // 每条消息快照订阅；允许回调新增/注销事件，不把新订阅插入正在派发的消息。
+    const auto events = WinMgrEventOptions(WinMgrEventType::MouseWheel);
+    for (const auto& event : events) {
+        if (!event || !event->active || event->callbackRef == LUA_REF_NONE
+            || &GetLuaConnection(event->owner).Owner() != &session) continue;
+        lua_State* L = event->owner;
+        const int top = lua_gettop(L);
+        bool handled = false;
+        lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
+        if (lua_isfunction(L, -1)) {
+            lua_pushinteger(L, delta);
+            if (lua_pcall(L, 1, 1, 0) != 0) {
+                m_log_iw(L"[LUA] call lua WinMgr.OnMouseWheel error: %hs\n", lua_tostring(L, -1));
+            } else {
+                handled = lua_isboolean(L, -1) && lua_toboolean(L, -1);
+            }
+        }
+        lua_settop(L, top);
+        if (handled) return true;
+    }
+    return false;
+}
+
 LuaFunction(WinMgr_sendPacket) {
     int top = lua_gettop(L);
     auto& connection = GetLuaConnection(L);
@@ -2647,6 +2682,8 @@ void RegWinMgr(lua_State* L) {
     lua_setfield(L, -2, "OnPacketSend");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_onKeyPress>);
     lua_setfield(L, -2, "OnKeyPress");
+    lua_pushcfunction(L, SafeLuaCall<WinMgr_onMouseWheel>);
+    lua_setfield(L, -2, "OnMouseWheel");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_sendPacket>);
     lua_setfield(L, -2, "SendPacket");
     lua_pushcfunction(L, SafeLuaCall<WinMgr_playSe>);
@@ -2738,7 +2775,23 @@ void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_vie
         }
     }
 }
-void AddLuaMouseWheel(session::ClientSession& session, int delta) { ui::WindowAddMouseWheelDelta(session, delta); }
+void AddLuaMouseWheel(session::ClientSession& session, int delta)
+{
+    if (delta != 0 && !session.Lua().shuttingDown) session.Lua().pendingMouseWheels.push_back(delta);
+}
+void ProcessLuaMouseWheel(session::ClientSession& session)
+{
+    std::vector<int> pending;
+    pending.swap(session.Lua().pendingMouseWheels);
+    for (const int delta : pending) {
+        if (session.Lua().shuttingDown || !platform::IsSessionInputTarget(session)
+            || platform::gWindowActiveState != 2) return;
+        if (LuaProcessWinMgrMouseWheel(session, delta)) continue;
+        // 未消费消息沿原双累计合同发布；不清除此前已放行的滚轮。
+        ui::WindowAddMouseWheelDelta(session, delta);
+        static_cast<void>(platform::AddLegacyMouseWheelDelta_506DB0(session, -delta));
+    }
+}
 void ShutdownLuaUIEvents(session::ClientSession& session)
 {
     const auto belongsToSession = [&session](const auto& event) {
@@ -2769,6 +2822,7 @@ void ShutdownLuaUIEvents(session::ClientSession& session)
         state->bridgeStateTypes.clear();
         state.reset();
     }
+    session.Lua().pendingMouseWheels.clear();
     ui::WindowConsumeMouseWheelDelta(session);
 }
 } // namespace cg::script

@@ -131,6 +131,7 @@ static void AdvanceSessionFrame(session::ClientSession& session)
             }
         }
     }
+    script::ProcessLuaMouseWheel(session);
     UpdateAudioAndSkipMciClose_52CD30(session, -1);
     world::Update(session);
     script::UpdateLuaScene(session);

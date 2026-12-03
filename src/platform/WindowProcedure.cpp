@@ -548,8 +548,6 @@ LRESULT CALLBACK WindowProcedure(
             const std::int16_t wheel = std::bit_cast<std::int16_t>(
                 static_cast<std::uint16_t>(wParam32 >> 16));
             script::AddLuaMouseWheel(*inputSession, wheel);
-            static_cast<void>(AddLegacyMouseWheelDelta_506DB0(*inputSession,
-                -static_cast<std::int32_t>(wheel)));
         }
         return 0;
 
