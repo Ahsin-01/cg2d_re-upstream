@@ -3070,6 +3070,13 @@ void OpenPendingBattleResultWindow_504A50(session::ClientSession& session)
     }
 }
 
+// 转场可在同帧贯穿多个状态；写入后立即通知，避免后台直接完成吞掉中间状态。
+static void SetSceneStateAndNotify(session::ClientSession& session, const std::int32_t state)
+{
+    session.WorldScene().sceneState = state;
+    script::UpdateLuaScene(session);
+}
+
 // 原[51C7D0,51D447)完整22状态；共享尾保持原同帧跳转，见场景明细normal-scene-complete。
 void DrawNormalScene_51C7D0(session::ClientSession& session)
 {
@@ -3079,7 +3086,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
     auto& worldScene = session.WorldScene();
     switch (session.WorldScene().sceneState) {
     case 0:
-        session.WorldScene().sceneState = 100;
+        SetSceneStateAndNotify(session, 100);
         worldScene.normalSceneInitialized = 0;
         worldScene.battle.entryPending = 0;
         [[fallthrough]];
@@ -3092,7 +3099,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         cg::yobi::ResetObservationGroupList_43F220(session);
         static_cast<void>(UpdateUnreadMailPageHint_518DA0(session));
         input::SetContext_44B330(session, &inputs.chat);
-        session.WorldScene().sceneState = 101;
+        SetSceneStateAndNotify(session, 101);
         [[fallthrough]];
     case 101:
         if (session.WorldScene().worldEntryRepliesPendingMask != 0) {
@@ -3102,7 +3109,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         [[fallthrough]];
     case 102:
         worldScene.normalSceneWaitFrames = 0;
-        session.WorldScene().sceneState = 104;
+        SetSceneStateAndNotify(session, 104);
         return;
     case 104: {
         ApplyPendingMapPaletteReply_51D6F0(session);
@@ -3154,7 +3161,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         }
         BeginSceneTransition(session);
         static_cast<void>(ProcessSceneTransitionEffect_51FDE0(session, 15, 8, 0x40000000u, true));
-        session.WorldScene().sceneState = 103;
+        SetSceneStateAndNotify(session, 103);
         ApplyPendingMapPaletteReply_51D6F0(session);
         return;
     }
@@ -3163,7 +3170,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         if (ProcessSceneTransitionEffect_51FDE0(session, 15, 8, 0x40000000u) == 1) {
             worldScene.normalSceneInitialized = 1;
             session.WorldScene().mapNotice.startTick = platform::ReadTickCount64();
-            session.WorldScene().sceneState = 20;
+            SetSceneStateAndNotify(session, 20);
         }
         return;
     case 200:
@@ -3173,7 +3180,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
             platform::gLastRenderDt = static_cast<double>(platform::ReadTickCount64());
         }
         ui::WindowRuntime_ProcessScene(session);
-        session.WorldScene().sceneState = 201;
+        SetSceneStateAndNotify(session, 201);
         [[fallthrough]];
     case 201: {
         const std::uint32_t gate = session.WorldScene().logoutToTownPending;
@@ -3181,7 +3188,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         const std::int32_t selector = gate == 1 ? 14 : 16;
         const std::int32_t steps = gate == 1 ? 8 : 32;
         if (ProcessSceneTransitionEffect_51FDE0(session, selector, steps, 0x40000000u) == 1) {
-            session.WorldScene().sceneState = 202;
+            SetSceneStateAndNotify(session, 202);
         }
         goto inputTail;
     }
@@ -3196,7 +3203,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         [[fallthrough]];
     case 203:
         worldScene.normalSceneWaitFrames = 0;
-        session.WorldScene().sceneState = 205;
+        SetSceneStateAndNotify(session, 205);
         return;
     case 205: {
         ApplyPendingMapPaletteReply_51D6F0(session);
@@ -3248,7 +3255,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         static_cast<void>(render::ResetGraphicCache_456D30());
         const std::uint64_t tick = platform::ReadTickCount64();
         BeginSceneTransition(session);
-        session.WorldScene().sceneState = 204;
+        SetSceneStateAndNotify(session, 204);
         if (submitPixels) {
             platform::gLastRenderDt = static_cast<double>(tick);
         }
@@ -3264,7 +3271,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
             ui::WindowRuntime_ProcessScene(session);
             session.WorldScene().mapNotice.startTick = platform::ReadTickCount64();
             const std::uint32_t changeBgm = worldScene.mapBgmChangePending;
-            session.WorldScene().sceneState = 20;
+            SetSceneStateAndNotify(session, 20);
             session.WorldScene().logoutToTownPending = 0;
             if (changeBgm != 0) {
                 static_cast<void>(audio::SelectBgmTarget_52C9C0(session, std::bit_cast<std::int32_t>(worldScene.pendingMapBgmIndex)));
@@ -3295,7 +3302,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         static_cast<void>(render::ResetGraphicCache_456D30());
         const std::uint64_t tick = platform::ReadTickCount64();
         BeginSceneTransition(session);
-        session.WorldScene().sceneState = 204;
+        SetSceneStateAndNotify(session, 204);
         if (submitPixels) {
             platform::gLastRenderDt = static_cast<double>(tick);
         }
@@ -3304,7 +3311,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         session.Audio().bgmTarget = bgm;
         static_cast<void>(cg::audio::LoadAndPlayBGM(session, static_cast<std::uint32_t>(bgm)));
         worldScene.worldBgmResumeIndex = session.Audio().bgmTarget;
-        session.WorldScene().sceneState = 251;
+        SetSceneStateAndNotify(session, 251);
         [[fallthrough]];
     }
     case 251:
@@ -3368,12 +3375,12 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
             worldScene.mapBgmChangePending = 0;
             session.Audio().bgmRequest = 1;
         }
-        session.WorldScene().sceneState = 20;
+        SetSceneStateAndNotify(session, 20);
         return;
     }
     case 1:
         worldScene.normalSceneWaitFrames = 0;
-        session.WorldScene().sceneState = 11;
+        SetSceneStateAndNotify(session, 11);
         return;
     case 11: {
         ApplyPendingMapPaletteReply_51D6F0(session);
@@ -3381,7 +3388,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         if (worldScene.normalSceneWaitFrames < 30) {
             goto waitFrame;
         }
-        session.WorldScene().sceneState = 1;
+        SetSceneStateAndNotify(session, 1);
         CreatePlayerMapPresence_519A80(session);
         ResetTimedMapNotice_455C60(session);
         RecreateMissingWorldObjectActions_446640(session);
@@ -3462,20 +3469,20 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         } else {
             const std::int32_t state = session.WorldScene().sceneState;
             worldScene.normalSceneInitialized = 1;
-            session.WorldScene().sceneState = state + 1;
+            SetSceneStateAndNotify(session, state + 1);
         }
         input::ProcessKeyInput_4596D0(session);
         render::DrawInputText_4568A0(session, &inputs.chat);
         RenderInput_4590E0(session);
         cg::input::DrawAndAdvanceInputCaret_44A410(session);
         ApplyPendingMapPaletteReply_51D6F0(session);
-        ++session.WorldScene().sceneState;
+        SetSceneStateAndNotify(session, session.WorldScene().sceneState + 1);
         return;
     }
     case 2: {
         const std::int32_t selector = session.WorldScene().logoutToTownPending == 1 ? 15 : 13;
         if (ProcessSceneTransitionEffect_51FDE0(session, selector, 8, 0x40000000u) == 1) {
-            session.WorldScene().sceneState = 20;
+            SetSceneStateAndNotify(session, 20);
             session.WorldScene().mapTransitionReplyPending = 0;
             session.WorldScene().logoutToTownPending = 0;
         }
@@ -3489,7 +3496,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
     case 20:
         session.WorldScene().frameBackgroundMode = 0;
         static_cast<void>(CaptureMapTilesForTransition_51D640(session));
-        session.WorldScene().sceneState = 3;
+        SetSceneStateAndNotify(session, 3);
         [[fallthrough]];
     case 3: {
         session.WorldScene().frameBackgroundMode = 0;
@@ -3541,7 +3548,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         static_cast<void>(audio::PlaySe_52C450(session, 201, 320));
         worldScene.worldBgmResumeIndex = audio::ReadBgmRecordIndex58D4F8(session);
         audio::ResetBgmPlayback_52B940(session);
-        ++session.WorldScene().sceneState;
+        SetSceneStateAndNotify(session, session.WorldScene().sceneState + 1);
         return;
     }
     case 4:
@@ -3549,11 +3556,12 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         session.WorldScene().frameBackgroundMode = 2;
         ui::WindowRuntime_ProcessScene(session);
         static_cast<void>(cg::yobi::ClearObservationGroups_43F230(session));
-        ++session.WorldScene().sceneState;
+        SetSceneStateAndNotify(session, session.WorldScene().sceneState + 1);
         goto inputTail;
     case 5:
         if (ProcessSceneTransitionEffect_51FDE0(session, 12, 8, 0x40000000u) == 1) {
             static_cast<void>(SetCurrentSceneType(session, 10));
+            script::UpdateLuaScene(session);
         }
         goto inputTail;
     default:
@@ -3761,7 +3769,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
         static_cast<void>(ui::WindowRuntime_Render(session));
         RenderInput_4590E0(session);
         cg::core::NullSub_509080();
-        ++session.WorldScene().sceneState;
+        SetSceneStateAndNotify(session, session.WorldScene().sceneState + 1);
         break;
     }
     case 1:
@@ -3780,7 +3788,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
             cg::input::DrawAndAdvanceInputCaret_44A410(session);
             cg::core::NullSub_509080();
             ui::WindowRuntime_ProcessScene(session);
-            ++session.WorldScene().sceneState;
+            SetSceneStateAndNotify(session, session.WorldScene().sceneState + 1);
         } else {
             static_cast<void>(ui::WindowRuntime_Render(session));
             RenderInput_4590E0(session);
@@ -3819,7 +3827,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
             }
             cg::yobi::ParseBattleC_438550(session);
             if ((*reinterpret_cast<const unsigned char*>(&battleScene.fieldFlags) & 0x20U) != 0) {
-                session.WorldScene().sceneState = 7;
+                SetSceneStateAndNotify(session, 7);
                 break;
             }
             cg::yobi::OrientEnteringBattleSides_43C9A0(session);
@@ -3843,7 +3851,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
                 static_cast<void>(ui::WindowRuntime_CreateAnimation(session, cg::ui::WindowId_Spectator, 1, 0, nullptr));
                 static_cast<void>(audio::PlaySe_52C450(session, 56, 320));
             }
-            session.WorldScene().sceneState = 3;
+            SetSceneStateAndNotify(session, 3);
         }
         if ((*reinterpret_cast<const unsigned char*>(&session.WorldScene().battle.playerFlags) & 0x40U) != 0) {
             uiFrame.hoverText = L"等待回合结束。" /* 原常量参考：0x005541BC。 */;
@@ -3870,7 +3878,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
                 session.WorldScene().battle.playerFlags = flags;
             }
             BeginBattleCommandSelection_43C4E0(session);
-            session.WorldScene().sceneState = 4;
+            SetSceneStateAndNotify(session, 4);
         }
         break;
     case 4:
@@ -3913,7 +3921,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
                 battleScene.mReadIndex = 0;
             }
             battleScene.mScanOffset = 2;
-            session.WorldScene().sceneState = 6;
+            SetSceneStateAndNotify(session, 6);
         } else if (cg::yobi::Sub_43CA50(session) >= 2) {
             uiFrame.hoverText = L"等待其他玩家的输入指令。" /* 原常量参考：0x005541A0。 */;
         }
@@ -3955,7 +3963,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
         const std::int32_t nextState = currentState + 1;
         clearBattleEffects();
         BeginSceneTransition(session);
-        session.WorldScene().sceneState = nextState;
+        SetSceneStateAndNotify(session, nextState);
         [[fallthrough]];
     }
     case 8: {
@@ -3970,6 +3978,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
         ui::WindowRuntime_ProcessScene(session);
         render::ClearSurfaceTransformCache_44D490(session);
         static_cast<void>(SetCurrentSceneTypeAndState(session, 9, 1));
+        script::UpdateLuaScene(session);
         cg::yobi::YobiClearUp_404D30(session);
         DetachWorldObjectActions_446610(session);
         session.WorldScene().map.crypt->rippleGate = std::int32_t{0};
@@ -4046,7 +4055,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
     }
     UpdateMapEffects_46E4A0(session);
     if (battleScene.exitNotificationPending == 1) {
-        session.WorldScene().sceneState = 7;
+        SetSceneStateAndNotify(session, 7);
         battleScene.exitNotificationPending = 0;
     }
     cg::yobi::YobiAction* const exitAction = battleScene.exitAction;
@@ -4062,7 +4071,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
             if (exitClicked) {
                 static_cast<void>(audio::PlaySe_52C450(session, 51, 320));
                 static_cast<void>(session.Connection().SendBattlePacket(L"U" /* 原常量参考：0x00554190。 */));
-                session.WorldScene().sceneState = 7;
+                SetSceneStateAndNotify(session, 7);
             }
         }
         cg::yobi::YobiAction* const drawAction = battleScene.exitAction;
@@ -4093,12 +4102,12 @@ void* __cdecl PrepareMapTransitionObservationState_51D5B0(session::ClientSession
             ResumePlayerAfterObservation_51BEF0(session);
         }
     } else if (session.WorldScene().observationTravelTransitionCount == 0) {
-        session.WorldScene().sceneState = 250;
+        SetSceneStateAndNotify(session, 250);
         static_cast<void>(cg::yobi::SavePlayerObservationTravelSnapshot_440F50(session));
         ++session.WorldScene().observationTravelTransitionCount;
     } else {
         const std::uint32_t count = session.WorldScene().observationTravelTransitionCount;
-        session.WorldScene().sceneState = 252;
+        SetSceneStateAndNotify(session, 252);
         session.WorldScene().observationTravelTransitionCount = count + 1u;
     }
     return cg::yobi::ClearObservationGroups_43F230(session);

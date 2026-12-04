@@ -7,6 +7,7 @@
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/ui/HitTest.hpp"
 #include "cg/world/SceneState.hpp"
+#include "cg/script/LuaRuntime.hpp"
 #include "cg/text/Encoding.hpp"
 
 #include "../scene/character_select/CharacterSelectSceneDependencies.hpp"
@@ -161,9 +162,12 @@ void Update(session::ClientSession& session)
     case 8:
         return;
     case 9:
+        // 网络/待应用场景留下的入口状态先通知，不能被同帧转场覆盖。
+        script::UpdateLuaScene(session);
         detail::DrawNormalScene_51C7D0(session);
         return;
     case 10:
+        script::UpdateLuaScene(session);
         detail::DrawBattleScene_43CBB0(session);
         return;
     case 11: {

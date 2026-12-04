@@ -260,7 +260,8 @@ static void LuaUnref(lua_State* L, int& ref) {
 static std::shared_ptr<LuaEventRegistration> LuaRefEvent(lua_State* L, int index) {
     lua_pushvalue(L, index);
     auto event = std::make_shared<LuaEventRegistration>();
-    event->owner = L;
+    // 同一会话的协程共享 registry；持主状态，避免协程身份校验失败或回收后悬空。
+    event->owner = GetLuaState(GetLuaConnection(L).Owner());
     event->callbackRef = luaL_ref(L, LUA_REGISTRYINDEX);
     gLuaEventRegistrations.push_back(event);
     return event;
@@ -272,6 +273,11 @@ static bool LuaUnregisterEvent(lua_State* /*L*/, LuaEventRegistration* event) {
     }
     event->active = false;
     LuaUnref(event->owner, event->callbackRef);
+    // 收发包均快照派发，可以立即移除订阅；登记对象仍保活旧 userdata 的失效句柄。
+    if (const auto& packets = GetLuaConnection(event->owner).Owner().Lua().packetEvents) {
+        std::erase_if(packets->packetRecvOptions, [event](const auto& option) { return option.event.get() == event; });
+        std::erase_if(packets->packetSendOptions, [event](const auto& option) { return option.event.get() == event; });
+    }
     return true;
 }
 
@@ -2764,22 +2770,20 @@ void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_vie
     const auto connection = networkConnection.Id();
     const auto& state = networkConnection.Owner().Lua().packetEvents;
     const auto options = state ? state->packetSendOptions : std::vector<WinMgrPacketSendOption>{};
-    std::string matched;
-    bool found = false;
-    for (const auto& option : options) {
-        if (packet.starts_with(option.header)) {
-            matched = option.header;
-            found = true;
-            break;
-        }
-    }
-    if (!found) return;
-    const std::string bytes(packet.substr(matched.size()));
+    if (options.empty()) return;
+    const std::string bytes(packet);
+    // LF 是协议帧尾；只从匹配视图排除，回调正文和实际发送字节保持原样。
+    std::string_view commandPacket(bytes);
+    if (commandPacket.ends_with('\n')) commandPacket.remove_suffix(1);
     for (const auto& option : options) {
         if (connection != networkConnection.Id() || !networkConnection.Active()) break;
-        if (option.header == matched) {
-            LuaCallPacketSendEvent(option.event, matched.c_str(), bytes.data(), static_cast<int>(bytes.size()));
-        }
+        if (!option.event || !option.event->active || option.event->callbackRef == LUA_REF_NONE) continue;
+        const auto headerSize = option.header.size();
+        // 字面命令边界等价于 ^命令( |$)，A 不匹配 AB，注销项也不能遮挡后续订阅。
+        if (headerSize == 0 || !commandPacket.starts_with(option.header)
+            || (commandPacket.size() != headerSize && commandPacket[headerSize] != ' ')) continue;
+        LuaCallPacketSendEvent(option.event, option.header.c_str(), bytes.data() + headerSize,
+            static_cast<int>(bytes.size() - headerSize));
     }
 }
 void AddLuaMouseWheel(session::ClientSession& session, int x, int y, int delta)
