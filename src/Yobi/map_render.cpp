@@ -383,7 +383,13 @@ static void DrawMapMainGear406(YobiAction* const parent, const std::int32_t prim
         }
         syncSource = ride != nullptr ? ride : parent;
         // 骑乘大图会遮住后景翅膀；同层before链逆序消费，保证在主图与骑宠之后绘制。
-        before = ride == nullptr && gear->direction >= YobiDirection_DownRight && gear->direction <= YobiDirection_DownLeft ? 0 : 1;
+        // 骑乘时朝向决定翅膀在人物前还是后：上方三向（左上/上/右上）背后朝镜头，翅膀在前；
+        // 其余朝向翅膀在人物之后。骑乘时一律置前会被骑宠大图与人物挡住或反遮。
+        const bool upFacing = gear->direction >= YobiDirection_UpLeft
+            && gear->direction <= YobiDirection_UpRight;
+        const bool downFacing = gear->direction >= YobiDirection_DownRight
+            && gear->direction <= YobiDirection_DownLeft;
+        before = ride == nullptr ? (downFacing ? 0 : 1) : (upFacing ? 1 : 0);
         if (ride == nullptr && gear->characterAction == CharacterAnimation_Down) {
             layer = 9; // 4.06层5，对应本线普通地图层10的下一层。
         }
