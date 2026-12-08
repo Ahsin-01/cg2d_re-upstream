@@ -19,7 +19,13 @@ public:
 template<typename... Args>
 std::int32_t FormatTo(std::wstring& destination, const std::wstring_view format, Args&&... args)
 {
-    destination = std::vformat(format, std::make_wformat_args(args...));
+    // std::format在空字符串指针、非法说明符等情况下抛format_error；客户端没有捕获点，
+    // 抛出去就是未处理异常直接终止进程，所以就地拦住并保留原正文。
+    try {
+        destination = std::vformat(format, std::make_wformat_args(args...));
+    } catch (const std::format_error&) {
+        return static_cast<std::int32_t>(destination.size());
+    }
     return static_cast<std::int32_t>(destination.size());
 }
 

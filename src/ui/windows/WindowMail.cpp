@@ -18,6 +18,9 @@ struct MailStatusTextTable {
 
     const wchar_t* Suffix(const std::int32_t status) const
     {
+        if (status < 1 || status > static_cast<std::int32_t>(sizeof(suffixes) / sizeof(suffixes[0]))) {
+            return L""; // 越界状态读到的是表尾填充的0指针，std::format会抛format_error。
+        }
         return suffixes[status - 1]; // 原0x638 + status*8：有效在线状态从1开始。
     }
 };
@@ -101,6 +104,20 @@ static constexpr std::array<std::uint8_t, 16> kMailStatusColors56F09C { // 原�
     7, 5, 1, 3, 4, 2, 6, 5, 1, 3, 4, 2, 6, 0, 0, 0,
 };
 
+// 分类下标可能是-1（自动登录没在登录界面选分类）或超出两页范围，
+// 越界读到的是表前后填充的0指针，直接交给std::format会抛format_error打死客户端。
+static const wchar_t* MailServerPrefix(const wchar_t* const* const prefixes, const std::int32_t group)
+{
+    std::int32_t server = group;
+    if (server >= 25) {
+        server -= 25;
+    }
+    if (server < 0 || server >= 25) {
+        return L"";
+    }
+    return prefixes[server];
+}
+
 // 窗口函数实现。
 
 // 原函数：0x004A5390。
@@ -172,11 +189,9 @@ void WindowMail_WriteGuildStatus(session::ClientSession& session, WindowTextData
         const std::int32_t currentStatus = cg::world::ReadGuildStatus10514AC(session);
         data->style.color = business.mailGuildColorsD6784C[currentStatus];
     } else {
-        std::int32_t server = session.Connection().LoginRequests().selectedLoginServerGroup;
-        if (server >= 25) {
-            server -= 25;
-        }
-        cg::text::FormatTo(data->text, L"{}{}" /* 原常量参考：0x005598F0。 */, kMailGuildStatusText56F0AC.prefixes[server], kMailGuildStatusText56F0AC.Suffix(status));
+        const wchar_t* const prefix = MailServerPrefix(kMailGuildStatusText56F0AC.prefixes,
+            session.Connection().LoginRequests().selectedLoginServerGroup);
+        cg::text::FormatTo(data->text, L"{}{}" /* 原常量参考：0x005598F0。 */, prefix, kMailGuildStatusText56F0AC.Suffix(status));
         data->style.color = business.mailGuildColorsD6784C[1];
     }
 }
@@ -192,11 +207,8 @@ void WindowMail_WriteContactStatus(session::ClientSession& session,
         const std::int16_t currentStatus = *record.status;
         data->style.color = kMailStatusColors56F09C[currentStatus];
     } else {
-        std::int32_t server = session.Connection().LoginRequests().selectedLoginServerGroup;
-        if (server >= 25) {
-            server -= 25;
-        }
-        const wchar_t* const prefix = kMailContactStatusText56E9BC.prefixes[server];
+        const wchar_t* const prefix = MailServerPrefix(kMailContactStatusText56E9BC.prefixes,
+            session.Connection().LoginRequests().selectedLoginServerGroup);
         cg::text::FormatTo(data->text, L"{}{}" /* 原常量参考：0x005598F0。 */, prefix, kMailContactStatusText56E9BC.Suffix(status));
         if (*record.status == 10) {
             cg::text::FormatTo(data->text, L"逆-{}" /* 原常量参考：0x00587434。 */, prefix);
