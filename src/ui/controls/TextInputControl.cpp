@@ -115,6 +115,9 @@ void WindowElement_FocusInput(WindowElement& element) {
     }
     focusedInput = WindowRuntime_ElementRef(element);
     ClampInputContextText(data.context, data.maxLength);
+    // 点击聚焦时光标回到末尾，配合未聚焦时正文从头显示。
+    data.context.caretByteOffset = data.context.totalByteLength;
+    data.context.visibleStartOffset = 0;
     pointer.focusedElementData = element.data.input;
     InputSetContext(owner, &data.context);
 }
@@ -161,6 +164,12 @@ void WindowElement_PrepareInput(WindowElement& element, int ox, int oy, const UI
     data->context.lineHeight = element.height;
     data->context.encrypt = 0;
     data->context.visibleWidth = element.width > 6 ? element.width - 6 : 0;
-    UpdateTextInputLineStart(data->context, data->maxLength);
+    if (data->focused) {
+        UpdateTextInputLineStart(data->context, data->maxLength);
+    } else {
+        // Lua输入框未聚焦也要显示正文，此时不跟随光标滚动，固定从头显示。
+        ClampInputContextText(data->context, data->maxLength);
+        data->context.visibleStartOffset = 0;
+    }
 }
 } // namespace cg::ui

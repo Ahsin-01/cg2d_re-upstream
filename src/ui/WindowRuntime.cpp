@@ -3036,6 +3036,11 @@ static void WindowRuntime_ProcessShortcuts(session::ClientSession& session)
     if ((platform::ReadSessionKeyState(session, 0x78) & 4u) != 0) {
         WindowRuntime_ToggleShortcutWindow(session, 66);
     }
+    // Tab：轮换聊天频道（综合/玩家/系统）。放在 Ctrl 分支之外，单击 Tab 即生效。
+    if ((platform::ReadSessionKeyState(session, 0x09) & 4u) != 0) {
+        world::CycleChatChannelFilter();
+        static_cast<void>(audio::PlaySe_52C450(session, 68, 320));
+    }
     if ((platform::ReadSessionKeyState(session, 0x11) & 2u) != 0) {
         if ((platform::ReadSessionKeyState(session, modeOne ? 0x51 : 0x57) & 4u) != 0) {
             constexpr std::int32_t ids[] {7, 8, 9, 58};
@@ -5189,6 +5194,11 @@ void WindowRuntime_DrawElement(WindowInstance& window, ElementId id, int ox, int
             } else if (data != nullptr) {
                 WindowChat_DrawFixedWidthInput(*window.ownerSession, data->context);
             }
+        } else if (data != nullptr && data->ownedInput != nullptr) {
+            // Lua输入框未聚焦时同样显示已输入正文；光标坐标只在聚焦分支更新。
+            render::ClearTextQueueTail_456D50(3);
+            render::DrawInputText_4568A0(*window.ownerSession, data->context);
+            render::ClearTextQueueTail_456D50(3);
         }
         break;
     }
