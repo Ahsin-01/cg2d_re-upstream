@@ -28,6 +28,9 @@ extern std::array<LoginServerRecord, 800> gLoginServerRecords_D69798; // 原 0xD
 extern std::array<std::int32_t, 60> gLoginServerGroupCounts_D9F2D4;       // 原 0xD9F2D4，映像零填充。
 extern std::wstring gExecutableDigest;       // 原DA3A1C，可执行文件摘要／NLD01第1文本，映像零填充。
 
+// 自动登录按已发布的服务器索引补齐分类、分页、高亮及所属会话按钮图号。
+void SynchronizeLoginServerSelection(network::CgConnection& connection);
+
 // 原 LoginScene::Process@0x45FEA0。
 std::int32_t ProcessScene_45FEA0(session::ClientSession& session);
 

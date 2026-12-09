@@ -156,6 +156,37 @@ static cg::ui::UiControlRecord CategoryScanRecord(std::int32_t index)
     return controlRecord;
 }
 
+static void UpdateServerGroupControls(network::CgConnection& connection,
+    const cg::ui::UiControlRecord& categoryControl)
+{
+    auto& serverUi = connection.LoginSceneUi().serverUi;
+    const std::int32_t sourceA = categoryControl.activeImageNo;
+    const std::int32_t sourceB = categoryControl.normalImageNo;
+    const std::int32_t imageDelta = sourceB - sourceA;
+    std::int32_t imageNo = sourceA + 2;
+    for (std::int32_t server = 0; server < 20; ++server) {
+        serverUi[static_cast<std::size_t>(server)].normalImageNo = imageDelta + imageNo;
+        serverUi[static_cast<std::size_t>(server)].activeImageNo = imageNo;
+        imageNo += 2;
+    }
+}
+
+void SynchronizeLoginServerSelection(network::CgConnection& connection)
+{
+    auto& request = connection.LoginRequests();
+    const std::int32_t serverIndex = request.selectedServerIndex;
+    // ALM03：沿连接查询的有效范围同步；无效索引仍由原连接流程报告失败。
+    if (serverIndex < 0
+        || serverIndex >= static_cast<std::int32_t>(gLoginServerRecords_D69798.size())) {
+        return;
+    }
+    // 反解手工入口的 category * 20 + page * 10 + slot，使用实际W16索引。
+    request.selectedLoginServerGroup = serverIndex / 20;
+    request.serverPage = (serverIndex % 20) / 10;
+    request.serverHighlight = serverIndex % 10;
+    UpdateServerGroupControls(connection, CategoryScanRecord(request.selectedLoginServerGroup));
+}
+
 static cg::ui::UiControlRecord SelectedCategoryControl()
 {
     cg::ui::UiControlRecord controlRecord;
@@ -291,17 +322,7 @@ std::int32_t ProcessScene_45FEA0(session::ClientSession& session)
                     request.selectedLoginServerGroup = index;
                     detail::PlaySe(session, 51, 320, 240);
 
-                    const std::int32_t sourceA = categoryControl.activeImageNo;
-                    const std::int32_t sourceB = categoryControl.normalImageNo;
-                    const std::int32_t imageDelta = sourceB - sourceA;
-                    std::int32_t imageNo = sourceA + 2;
-                    for (std::int32_t server = 0; server < 20; ++server) {
-                        serverUi[static_cast<std::size_t>(server)].normalImageNo =
-                            imageDelta + imageNo;
-                        serverUi[static_cast<std::size_t>(server)].activeImageNo =
-                            imageNo;
-                        imageNo += 2;
-                    }
+                    UpdateServerGroupControls(connection, categoryControl);
                     category = request.selectedLoginServerGroup;
                     break;
                 }
