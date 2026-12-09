@@ -724,8 +724,10 @@ void DrawMapActorOverlaysAndAttachments_442F70(YobiAction* const action, const s
             const std::int32_t mapX = static_cast<std::int32_t>(action->mapX1E0);
             YobiAction* const child = CreateMapAttachmentAction_444000(action, statusImage, mapX, mapY, CharacterAnimation_Stand, 0, 10);
             payload->statusIcon4C = child;
-            child->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-            payload->statusIcon4C->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+            if (child != nullptr) {
+                child->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
+                child->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+            }
         }
         if (payload->statusIcon4C != nullptr) {
             payload->statusIcon4C->imageNo = statusImage;
@@ -746,22 +748,27 @@ void DrawMapActorOverlaysAndAttachments_442F70(YobiAction* const action, const s
                 const std::int32_t mapY = static_cast<std::int32_t>(action->mapY1F0);
                 const std::int32_t mapX = static_cast<std::int32_t>(action->mapX1E0);
                 payload->statusIcon1AF4D_0C = CreateMapAttachmentAction_444000(action, 0x1AF4D, mapX, mapY, CharacterAnimation_Stand, 0, 10);
-                if ((state & MapActorActionFlag_StatusImage1AF4DSound) != 0) {
-                    clearActionState((action->flags & YobiActionFlag_FollowPetOverlay) != 0 ? static_cast<std::int32_t>(MapActorActionFlag_FollowPetStatusImage1AF4DSound) : static_cast<std::int32_t>(MapActorActionFlag_StatusImage1AF4DSound));
-                    static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 0x1B5, action->x));
+                if (payload->statusIcon1AF4D_0C != nullptr) {
+                    if ((state & MapActorActionFlag_StatusImage1AF4DSound) != 0) {
+                        clearActionState((action->flags & YobiActionFlag_FollowPetOverlay) != 0 ? static_cast<std::int32_t>(MapActorActionFlag_FollowPetStatusImage1AF4DSound) : static_cast<std::int32_t>(MapActorActionFlag_StatusImage1AF4DSound));
+                        static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 0x1B5, action->x));
+                    }
+                    payload->statusIcon1AF4D_0C->counter1DC = 0;
+                    payload->statusIcon1AF4D_0C->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
+                    payload->statusIcon1AF4D_0C->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
                 }
-                payload->statusIcon1AF4D_0C->counter1DC = 0;
-                payload->statusIcon1AF4D_0C->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-                payload->statusIcon1AF4D_0C->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
             }
             if (payload->statusIcon1AF4D_0C != nullptr) {
                 positionStatus(payload->statusIcon1AF4D_0C);
                 drawStatus(payload->statusIcon1AF4D_0C);
             }
         }
-        ++payload->statusIcon1AF4D_0C->counter1DC;
-        if (payload->statusIcon1AF4D_0C->counter1DC > 600) {
-            clearActionState((action->flags & YobiActionFlag_FollowPetOverlay) != 0 ? static_cast<std::int32_t>(MapActorActionFlag_FollowPetStatusImage1AF4D) : static_cast<std::int32_t>(MapActorActionFlag_StatusImage1AF4D));
+        // 已有4C图标时上面的创建块整段被跳过，这里必须判空：空指针自增会写0x200直接崩。
+        if (payload->statusIcon1AF4D_0C != nullptr) {
+            ++payload->statusIcon1AF4D_0C->counter1DC;
+            if (payload->statusIcon1AF4D_0C->counter1DC > 600) {
+                clearActionState((action->flags & YobiActionFlag_FollowPetOverlay) != 0 ? static_cast<std::int32_t>(MapActorActionFlag_FollowPetStatusImage1AF4D) : static_cast<std::int32_t>(MapActorActionFlag_StatusImage1AF4D));
+            }
         }
     } else if (payload->statusIcon1AF4D_0C != nullptr) {
         MarkDeath(payload->statusIcon1AF4D_0C);
@@ -774,8 +781,10 @@ void DrawMapActorOverlaysAndAttachments_442F70(YobiAction* const action, const s
             const std::int32_t mapX = static_cast<std::int32_t>(action->mapX1E0);
             YobiAction* const child = CreateMapAttachmentAction_444000(action, 0x1AF4E, mapX, mapY, CharacterAnimation_Stand, 0, 10);
             payload->statusIcon1AF4E_10 = child;
-            child->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-            payload->statusIcon1AF4E_10->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+            if (child != nullptr) {
+                child->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
+                child->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+            }
         }
         if (payload->statusIcon1AF4E_10 != nullptr) {
             positionStatus(payload->statusIcon1AF4E_10);
