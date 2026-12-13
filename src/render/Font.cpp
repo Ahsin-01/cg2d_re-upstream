@@ -417,7 +417,11 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
     for (const TextPendingRecord* record = FindTextPendingRecord(headToken);
          record != nullptr; record = FindTextPendingRecord(record->nextToken)) {
         std::int32_t x = record->x;
-        const std::uint32_t color = kTextColors[record->color & 0x7FU];
+        const std::uint32_t baseColor = kTextColors[record->color & 0x7FU];
+        // 扩展：整条文字的 alpha 乘到颜色与阴影上，实现文字淡入淡出。
+        const std::uint32_t textAlpha = record->alpha;
+        const std::uint32_t color = (baseColor & 0x00FFFFFFU) | (textAlpha << 24);
+        const std::uint32_t shadowTint = (static_cast<std::uint32_t>(0x9FU) * textAlpha / 255U) << 24;
         const bool shadow = (record->color & 0x80U) == 0 && record->color != 127;
         std::map<TextureSurface*, std::vector<GlyphDraw>> batches;
         for (std::size_t offset = 0; offset < record->text.size();) {
@@ -464,7 +468,7 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
                     }
                     static_cast<void>(RenderImageTexture(surface, clippedSource, destination, 0, tint));
                 };
-                if (shadow) drawTexture(1, 0x9F000000U);
+                if (shadow) drawTexture(1, shadowTint);
                 drawTexture(0, color);
             }
         }

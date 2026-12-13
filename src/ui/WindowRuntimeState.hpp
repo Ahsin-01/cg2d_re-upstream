@@ -132,6 +132,7 @@ struct WindowTextData {
     std::wstring text; // 原x86成员偏移：+0x04（文本指针）；UTL02动态UTF-16正文，当前按原生对齐。
     WindowTextLayout layout = WindowTextLayout::NativeAnchor; // Box以元素左上角和尺寸布局。
     WindowTextAlign align = WindowTextAlign::Left; // Box水平对齐，垂直方向保持顶对齐。
+    std::uint8_t alpha = 255; // 扩展：文字不透明度（0~255），供 Lua trans 淡入淡出。
 };
 
 // 原type4的12B鼠标载荷；滚动回调与元素命中共用，不含地址。
