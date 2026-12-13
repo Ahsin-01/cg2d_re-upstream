@@ -286,7 +286,8 @@ int InitializeClient_4576B0(session::ClientSession& session)
     render::gRenderQueueMode103CF10 = 1;
     login::detail::AppendSystemLog_44B5C0(L"initGame OK");
     static_cast<void>(ui::detail::WindowRuntime_Initialize(session));
-    return script::InitializeLua(session) ? 1 : 0;
+    // Lua 不在启动/登录阶段加载：进入线路选择（场景 2）时统一 reload，进图后不再重建。
+    return 1;
 }
 
 static bool InitializeAdditionalClientSession(session::ClientSession& session)
@@ -311,7 +312,8 @@ static bool InitializeAdditionalClientSession(session::ClientSession& session)
     session.WorldScene().sceneState = 0;
     session.WorldScene().pendingSceneType = -1;
     static_cast<void>(ui::detail::WindowRuntime_Initialize(session));
-    return script::InitializeLua(session);
+    // 附加会话同样不在启动阶段加载 Lua，交给场景 2 的 reload 入口。
+    return true;
 }
 
 std::uint64_t CreateClientSession()
