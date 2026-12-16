@@ -1,4 +1,7 @@
 #include "cg/session/ClientSession.hpp"
+#include "cg/network/CgConnection.hpp"
+#include "cg/scene/login/LoginRequest.hpp"
+#include "cg/scene/login/LoginScene.hpp"
 #include "../scene/login/LoginSavedState.hpp"
 #include "StartupNative.hpp"
 #include "cg/text/Encoding.hpp"
@@ -567,6 +570,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previousInstance, LPWSTR comma
         const ClientDiagnosticsConsole diagnosticsConsole(gCommandLine);
         if (cg::resource::BuildResourcePaths() != 0) {
             goto END;
+        }
+        // 首会话参数已消费，等 YAML 发布后再按保留的 W16 索引同步选服。
+        if (session.Connection().LoginRequests().autoLoginPending) {
+            cg::login::SynchronizeLoginServerSelection(session.Connection());
         }
         InitializeWindow(session);
         MainLoop(session);

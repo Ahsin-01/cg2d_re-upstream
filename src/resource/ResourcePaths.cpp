@@ -5,6 +5,7 @@
 #include "cg/render/Palette.hpp"
 #include "cg/platform/Startup.hpp"
 #include "cg/platform/LegacyWindow.hpp"
+#include "cg/scene/login/LoginScene.hpp"
 #include "cg/text/Encoding.hpp"
 
 #include <yaml-cpp/yaml.h>
@@ -274,6 +275,7 @@ int BuildResourcePaths()
                 set.coordinateInfo = text::FromUtf8Wide(entry["CoordinateInfo"].as<std::string>(""));
             }
         }
+        login::LoadLoginServerGroups(config);
         for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
             BinSet& set = gBinSets[slot];
             gGraphicPaths[slot] = set.graphic.data();
@@ -286,7 +288,7 @@ int BuildResourcePaths()
         gBinLoaderGroupCount = sets.size();
         VM_HARD2_END
     } catch (const std::exception& error) {
-        m_log_iw((L"cgmsv.yml 加载失败：" + text::FromLegacyDisplayWide(error.what())).c_str());
+        m_log_iw(L"cgmsv.yml 加载失败：%ls\n", text::FromLegacyDisplayWide(error.what()).c_str());
         return -1;
     }
     return 0;
