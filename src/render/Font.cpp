@@ -445,13 +445,14 @@ static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cach
     bool complete = true;
     struct GlyphDraw {
         const FontGlyphCache::Glyph* glyph;
-        std::int32_t x;
+        int pixelX;
     };
     for (const TextPendingRecord* record = FindTextPendingRecord(headToken);
          record != nullptr; record = FindTextPendingRecord(record->nextToken)) {
         std::int32_t x = record->x;
         const std::uint32_t color = kTextColors[record->color & 0x7FU];
-        const bool shadow = (record->color & 0x80U) == 0 && record->color != 127;
+        const int shadowPixels = (record->color & 0x80U) == 0 && record->color != 127 ? 1 : 0;
+        const int pixelY = cache.Pixel(record->y);
         auto pixelClip = record->clipRectangle;
         if (pixelClip) {
             for (auto& edge : *pixelClip) edge = cache.Pixel(edge);
@@ -462,12 +463,12 @@ static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cach
             const auto character = std::wstring_view(record->text).substr(offset, next - offset);
             offset = next;
             const SIZE size = MeasureGlyphSize(character, record->fontType);
-            if (record->clipRectangle) {
-                const auto& clip = *record->clipRectangle;
-                const int shadowOffset = shadow ? 1 : 0;
-                // 先用完整字形（含阴影）范围剔除，边界相交才查询/生成纹理并精确裁剪。
-                if (x + size.cx + shadowOffset <= clip[0] || x >= clip[2]
-                    || record->y + size.cy + shadowOffset <= clip[1] || record->y >= clip[3]) {
+            const int pixelX = cache.Pixel(x);
+            if (pixelClip) {
+                const auto& clip = *pixelClip;
+                // 与图集一致，分别取整原点和尺寸，再计入固定的阴影像素。
+                if (pixelX + cache.Pixel(size.cx) + shadowPixels <= clip[0] || pixelX >= clip[2]
+                    || pixelY + cache.Pixel(size.cy) + shadowPixels <= clip[1] || pixelY >= clip[3]) {
                     x += size.cx;
                     continue;
                 }
@@ -477,7 +478,7 @@ static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cach
                 if (pass == TexturePass::DisplayGlyph) return false;
                 continue;
             }
-            batches[glyph->surface].push_back({glyph, x});
+            batches[glyph->surface].push_back({glyph, pixelX});
             x += size.cx; // 始终累加逻辑字宽，不累加逐字取整后的物理宽度。
         }
         for (const auto& [surface, draws] : batches) {
@@ -487,8 +488,8 @@ static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cach
                 const std::int32_t height = source[3] - source[1];
                 const auto drawTexture = [&](const int offset, const std::uint32_t tint) {
                     auto clippedSource = source;
-                    const int left = cache.Pixel(draw.x + offset);
-                    const int top = cache.Pixel(record->y + offset);
+                    const int left = draw.pixelX + offset;
+                    const int top = pixelY + offset;
                     TextureRectangle destination {left, top, left + width, top + height};
                     if (pixelClip) {
                         const auto& clip = *pixelClip;
@@ -507,7 +508,7 @@ static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cach
                         complete = false;
                     }
                 };
-                if (shadow) drawTexture(1, 0x9F000000U);
+                if (shadowPixels) drawTexture(shadowPixels, 0x9F000000U);
                 drawTexture(0, color);
             }
         }
