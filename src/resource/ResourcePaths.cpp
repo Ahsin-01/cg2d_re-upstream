@@ -8,6 +8,7 @@
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/scene/login/LoginScene.hpp"
 #include "cg/text/Encoding.hpp"
+#include "cg/Yobi/YobiRuntime.hpp"
 
 #include <yaml-cpp/yaml.h>
 
@@ -278,6 +279,7 @@ int BuildResourcePaths()
         }
         login::LoadLoginServerGroups(config);
         render::SetFontConfiguration(config["Fonts"]);
+        yobi::SetBattleEffectConfiguration(config["EffectHook"]);
         for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
             BinSet& set = gBinSets[slot];
             gGraphicPaths[slot] = set.graphic.data();

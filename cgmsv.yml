@@ -1,3 +1,82 @@
+# 资源组共 1..32 组，按列表顺序加载。Name 仅作备注；同一图形 MapNo 或动画编号以后加载的组为准。
+# 路径相对客户端工作目录，不自动添加 bin 目录。数据文件与对应的 Info 索引文件成对填写，不用的填 ""。
+# Graphic / GraphicInfo：图形数据与索引。Anime / AnimeInfo：动画数据与索引。
+# Coordinate / CoordinateInfo：动画坐标数据与索引。留空沿用前组，所有组共享最后成功加载的坐标文件。
+# Filter 可按启动时的窗口宽 w、高 h（像素）筛选。支持 >、>=、<、<=，多个条件用小写 and 连接。
+# 省略或留空时启用该组；条件不满足时跳过整组，保留原组号。表达式有误会导致配置加载失败。
+BinLoader:
+  - Name: "[BASE]"
+    # Filter: "w >= 1024 and h >= 768"  # 示例：窗口宽高均达标时才加载本组
+    Graphic: bin\graphic_66.bin
+    GraphicInfo: bin\graphicinfo_66.bin
+    Anime: bin\Anime_4.bin
+    AnimeInfo: bin\AnimeInfo_4.bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[EX]"
+    Graphic: bin\GraphicEx_5.bin
+    GraphicInfo: bin\GraphicInfoEx_5.bin
+    Anime: bin\AnimeEx_1.Bin
+    AnimeInfo: bin\AnimeInfoEx_1.Bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[V2]"
+    Graphic: ""
+    GraphicInfo: ""
+    Anime: ""
+    AnimeInfo: ""
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[V3]"
+    Graphic: bin\GraphicV3_19.bin
+    GraphicInfo: bin\GraphicInfoV3_19.bin
+    Anime: bin\AnimeV3_8.bin
+    AnimeInfo: bin\AnimeInfoV3_8.bin
+    Coordinate: bin\Coordinatev3_11.bin
+    CoordinateInfo: bin\Coordinateinfov3_11.bin
+  - Name: "[Puk2]"
+    Graphic: bin\Puk2\Graphic_PUK2_2.bin
+    GraphicInfo: bin\Puk2\GraphicInfo_PUK2_2.bin
+    Anime: bin\Puk2\Anime_PUK2_4.bin
+    AnimeInfo: bin\Puk2\AnimeInfo_PUK2_4.bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[Puk3]"
+    Graphic: bin\Puk3\Graphic_PUK3_1.bin
+    GraphicInfo: bin\Puk3\GraphicInfo_PUK3_1.bin
+    Anime: bin\Puk3\Anime_PUK3_2.bin
+    AnimeInfo: bin\Puk3\AnimeInfo_PUK3_2.bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[Joy]"
+    Graphic: bin\Graphic_Joy_125.bin
+    GraphicInfo: bin\GraphicInfo_Joy_125.bin
+    Anime: bin\Anime_Joy_91.bin
+    AnimeInfo: bin\AnimeInfo_Joy_91.bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[Joy_EX]"
+    Graphic: 'bin\Graphic_Joy_EX_111.bin'
+    GraphicInfo: 'bin\GraphicInfo_Joy_EX_111.bin'
+    Anime: 'bin\Anime_Joy_EX_107.bin'
+    AnimeInfo: 'bin\AnimeInfo_Joy_EX_107.bin'
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[Joy_CH1]"
+    Graphic: bin\Graphic_Joy_CH1.bin
+    GraphicInfo: bin\GraphicInfo_Joy_CH1.bin
+    Anime: bin\Anime_Joy_CH1.bin
+    AnimeInfo: bin\AnimeInfo_Joy_CH1.bin
+    Coordinate: ""
+    CoordinateInfo: ""
+  - Name: "[A1]"
+    Graphic: bin\Graphic_v999.bin
+    GraphicInfo: bin\GraphicInfo_v999.bin
+    Anime: ""
+    AnimeInfo: ""
+    Coordinate: ""
+    CoordinateInfo: ""
+
 # 星系与服务器。客户端读取工作目录的 cgmsv.yml，不从启动参数补充地址。
 # Id 0..24 沿用原按钮位置，至少配置一条线路才显示；25..39 仅供自动登录和文字显示，不能填图号。
 # 每组 20 条线路，每页 10 条。Index 是原 IP:编号:地址:端口 中的全局编号。
@@ -109,228 +188,186 @@ ServerGroups:
     Name: "香港猎户座"
     Graphic: 30901
 
-# 字体配置，修改后重启客户端生效。id 为 0..32 的唯一编号，可跳号；未配置或加载失败时回退到 0 号。
-# family 为字体族名。可选 file: "fonts/custom.ttf"，相对路径以 cgmsv.yml 所在目录为准。
-# width 为半角宽度，height 为字格高度，单位为像素。style 可填 normal 或 italic，weight 可填 400 或 700。
-# 可选 full_width 为全角宽度（默认 width 的两倍，也可比默认值少 1），glyph_height 为字形高度（默认同 height，0 沿用字格高度）。
-# 可选 raster_width、raster_height 为实际创建字体的宽高，默认分别为 0 和 height。使用字体文件时 raster_width 必须为 0。
+# 字体配置，修改后重启客户端生效。Id 为 0..32 的唯一编号，可跳号；未配置或加载失败时回退到 0 号。
+# Family 为字体族名。可选 File: "fonts/custom.ttf"，相对路径以 cgmsv.yml 所在目录为准。
+# Width 为半角宽度，Height 为字格高度，单位为像素。Style 可填 normal 或 italic，Weight 可填 400 或 700。
+# 可选 FullWidth 为全角宽度（默认 Width 的两倍，也可比默认值少 1），GlyphHeight 为字形高度（默认同 Height，0 沿用字格高度）。
+# 可选 RasterWidth、RasterHeight 为实际创建字体的宽高，默认分别为 0 和 Height。使用字体文件时 RasterWidth 必须为 0。
 Fonts:
-  - id: 0
-    family: "宋体"
-    width: 9
-    height: 17
-    full_width: 17
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 16
-    style: normal
-    weight: 700
-  - id: 1
-    family: "宋体"
-    width: 8
-    height: 15
-    full_width: 15
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 14
-    style: normal
-    weight: 700
-  - id: 2
-    family: "宋体"
-    width: 11
-    height: 21
-    full_width: 21
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 20
-    style: normal
-    weight: 700
-  - id: 3
-    family: "宋体"
-    width: 9
-    height: 17
-    full_width: 17
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 16
-    style: normal
-    weight: 700
-  - id: 4
-    family: "宋体"
-    width: 8
-    height: 15
-    full_width: 15
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 14
-    style: normal
-    weight: 700
-  - id: 5
-    family: "宋体"
-    width: 11
-    height: 21
-    full_width: 21
-    glyph_height: 0
-    raster_width: 0
-    raster_height: 20
-    style: normal
-    weight: 700
-  - id: 7
-    family: "宋体"
-    width: 25
-    height: 49
-    full_width: 49
-    glyph_height: 48
-    raster_width: 0
-    raster_height: 48
-    style: normal
-    weight: 700
-  - id: 8
-    family: "宋体"
-    width: 5
-    height: 11
-    full_width: 10
-    glyph_height: 11
-    raster_width: 5
-    raster_height: 11
-    style: normal
-    weight: 400
-  - id: 9
-    family: "宋体"
-    width: 6
-    height: 12
-    full_width: 12
-    glyph_height: 12
-    raster_width: 6
-    raster_height: 12
-    style: normal
-    weight: 400
-  - id: 10
-    family: "宋体"
-    width: 8
-    height: 16
-    full_width: 16
-    glyph_height: 16
-    raster_width: 8
-    raster_height: 16
-    style: normal
-    weight: 400
-  - id: 11
-    family: "宋体"
-    width: 10
-    height: 20
-    full_width: 20
-    glyph_height: 20
-    raster_width: 10
-    raster_height: 20
-    style: normal
-    weight: 400
-  - id: 12
-    family: "宋体"
-    width: 6
-    height: 12
-    full_width: 12
-    glyph_height: 12
-    raster_width: 6
-    raster_height: 12
-    style: normal
-    weight: 400
-  - id: 13
-    family: "宋体"
-    width: 7
-    height: 13
-    full_width: 13
-    glyph_height: 12
-    raster_width: 0
-    raster_height: 12
-    style: normal
-    weight: 700
-  - id: 14
-    family: "宋体"
-    width: 6
-    height: 12
-    full_width: 12
-    glyph_height: 12
-    raster_width: 0
-    raster_height: 12
-    style: normal
-    weight: 700
+  - Id: 0
+    Family: "宋体"
+    Width: 9
+    Height: 17
+    FullWidth: 17
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 16
+    Style: normal
+    Weight: 700
+  - Id: 1
+    Family: "宋体"
+    Width: 8
+    Height: 15
+    FullWidth: 15
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 14
+    Style: normal
+    Weight: 700
+  - Id: 2
+    Family: "宋体"
+    Width: 11
+    Height: 21
+    FullWidth: 21
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 20
+    Style: normal
+    Weight: 700
+  - Id: 3
+    Family: "宋体"
+    Width: 9
+    Height: 17
+    FullWidth: 17
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 16
+    Style: normal
+    Weight: 700
+  - Id: 4
+    Family: "宋体"
+    Width: 8
+    Height: 15
+    FullWidth: 15
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 14
+    Style: normal
+    Weight: 700
+  - Id: 5
+    Family: "宋体"
+    Width: 11
+    Height: 21
+    FullWidth: 21
+    GlyphHeight: 0
+    RasterWidth: 0
+    RasterHeight: 20
+    Style: normal
+    Weight: 700
+  - Id: 7
+    Family: "宋体"
+    Width: 25
+    Height: 49
+    FullWidth: 49
+    GlyphHeight: 48
+    RasterWidth: 0
+    RasterHeight: 48
+    Style: normal
+    Weight: 700
+  - Id: 8
+    Family: "宋体"
+    Width: 5
+    Height: 11
+    FullWidth: 10
+    GlyphHeight: 11
+    RasterWidth: 5
+    RasterHeight: 11
+    Style: normal
+    Weight: 400
+  - Id: 9
+    Family: "宋体"
+    Width: 6
+    Height: 12
+    FullWidth: 12
+    GlyphHeight: 12
+    RasterWidth: 6
+    RasterHeight: 12
+    Style: normal
+    Weight: 400
+  - Id: 10
+    Family: "宋体"
+    Width: 8
+    Height: 16
+    FullWidth: 16
+    GlyphHeight: 16
+    RasterWidth: 8
+    RasterHeight: 16
+    Style: normal
+    Weight: 400
+  - Id: 11
+    Family: "宋体"
+    Width: 10
+    Height: 20
+    FullWidth: 20
+    GlyphHeight: 20
+    RasterWidth: 10
+    RasterHeight: 20
+    Style: normal
+    Weight: 400
+  - Id: 12
+    Family: "宋体"
+    Width: 6
+    Height: 12
+    FullWidth: 12
+    GlyphHeight: 12
+    RasterWidth: 6
+    RasterHeight: 12
+    Style: normal
+    Weight: 400
+  - Id: 13
+    Family: "宋体"
+    Width: 7
+    Height: 13
+    FullWidth: 13
+    GlyphHeight: 12
+    RasterWidth: 0
+    RasterHeight: 12
+    Style: normal
+    Weight: 700
+  - Id: 14
+    Family: "宋体"
+    Width: 6
+    Height: 12
+    FullWidth: 12
+    GlyphHeight: 12
+    RasterWidth: 0
+    RasterHeight: 12
+    Style: normal
+    Weight: 700
 
-# 资源组共 1..32 组，按列表顺序加载。Name 仅作备注；同一图形 MapNo 或动画编号以后加载的组为准。
-# 路径相对客户端工作目录，不自动添加 bin 目录。数据文件与对应的 Info 索引文件成对填写，不用的填 ""。
-# Graphic / GraphicInfo：图形数据与索引。Anime / AnimeInfo：动画数据与索引。
-# Coordinate / CoordinateInfo：动画坐标数据与索引。留空沿用前组，所有组共享最后成功加载的坐标文件。
-# Filter 可按启动时的窗口宽 w、高 h（像素）筛选。支持 >、>=、<、<=，多个条件用小写 and 连接。
-# 省略或留空时启用该组；条件不满足时跳过整组，保留原组号。表达式有误会导致配置加载失败。
-BinLoader:
-  - Name: "[BASE]"
-    # Filter: "w >= 1024 and h >= 768"  # 示例：窗口宽高均达标时才加载本组
-    Graphic: bin\graphic_66.bin
-    GraphicInfo: bin\graphicinfo_66.bin
-    Anime: bin\Anime_4.bin
-    AnimeInfo: bin\AnimeInfo_4.bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[EX]"
-    Graphic: bin\GraphicEx_5.bin
-    GraphicInfo: bin\GraphicInfoEx_5.bin
-    Anime: bin\AnimeEx_1.Bin
-    AnimeInfo: bin\AnimeInfoEx_1.Bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[V2]"
-    Graphic: ""
-    GraphicInfo: ""
-    Anime: ""
-    AnimeInfo: ""
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[V3]"
-    Graphic: bin\GraphicV3_19.bin
-    GraphicInfo: bin\GraphicInfoV3_19.bin
-    Anime: bin\AnimeV3_8.bin
-    AnimeInfo: bin\AnimeInfoV3_8.bin
-    Coordinate: bin\Coordinatev3_11.bin
-    CoordinateInfo: bin\Coordinateinfov3_11.bin
-  - Name: "[Puk2]"
-    Graphic: bin\Puk2\Graphic_PUK2_2.bin
-    GraphicInfo: bin\Puk2\GraphicInfo_PUK2_2.bin
-    Anime: bin\Puk2\Anime_PUK2_4.bin
-    AnimeInfo: bin\Puk2\AnimeInfo_PUK2_4.bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[Puk3]"
-    Graphic: bin\Puk3\Graphic_PUK3_1.bin
-    GraphicInfo: bin\Puk3\GraphicInfo_PUK3_1.bin
-    Anime: bin\Puk3\Anime_PUK3_2.bin
-    AnimeInfo: bin\Puk3\AnimeInfo_PUK3_2.bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[Joy]"
-    Graphic: bin\Graphic_Joy_125.bin
-    GraphicInfo: bin\GraphicInfo_Joy_125.bin
-    Anime: bin\Anime_Joy_91.bin
-    AnimeInfo: bin\AnimeInfo_Joy_91.bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[Joy_EX]"
-    Graphic: 'bin\Graphic_Joy_EX_111.bin'
-    GraphicInfo: 'bin\GraphicInfo_Joy_EX_111.bin'
-    Anime: 'bin\Anime_Joy_EX_107.bin'
-    AnimeInfo: 'bin\AnimeInfo_Joy_EX_107.bin'
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[Joy_CH1]"
-    Graphic: bin\Graphic_Joy_CH1.bin
-    GraphicInfo: bin\GraphicInfo_Joy_CH1.bin
-    Anime: bin\Anime_Joy_CH1.bin
-    AnimeInfo: bin\AnimeInfo_Joy_CH1.bin
-    Coordinate: ""
-    CoordinateInfo: ""
-  - Name: "[A1]"
-    Graphic: bin\Graphic_v999.bin
-    GraphicInfo: bin\GraphicInfo_v999.bin
-    Anime: ""
-    AnimeInfo: ""
-    Coordinate: ""
-    CoordinateInfo: ""
+# 战斗技能特效。Effects 为空时沿用原效果；启用示例时删掉 []，取消对应条目的注释，填写实际编号。
+# SkillId、TechId 均必填。每类只按原始 TechId 匹配，重复时取第一条，0 不是通配符。
+# Bow、Knife 使用图片编号 GraphicNo，其余使用动画编号 AnimeNo。
+# TechId 6100..6899 可选填 CastingAnime 替换施法闪光，省略时保留原动画。
+EffectHook:
+  SpiracleShot:  # 气功弹
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110016 }
+  BlastWave:  # 冲击波
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 104222 }
+  MagicEffect:  # 魔法，TechId 1900..3199
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110032 }
+  HealEffect:  # 补血，TechId 6100..6399
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110088, CastingAnime: 110084 }
+  RecoveryEffect:  # 恢复，TechId 6400..6699
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110179, CastingAnime: 110084 }
+  StatusRecoverEffect:  # 状态恢复，TechId 6700..6799
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110011, CastingAnime: 110059 }
+  ReviveEffect:  # 复活，TechId 6800..6899
+    Effects: []
+      # - { SkillId: 0, TechId: 0, AnimeNo: 110060, CastingAnime: 110084 }
+  RangeHit:
+    Bow:  # 弓箭
+      Effects: []
+        # - { SkillId: 0, TechId: 0, GraphicNo: 22050 }
+    Knife:  # 小刀
+      Effects: []
+        # - { SkillId: 0, TechId: 0, GraphicNo: 22090 }
+    Boomerang:  # 回力镖
+      Effects: []
+        # - { SkillId: 0, TechId: 0, AnimeNo: 103000 }

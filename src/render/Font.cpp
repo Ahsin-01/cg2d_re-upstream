@@ -160,33 +160,33 @@ static std::wstring DecodeFontUtf8(const std::string& value)
 static std::unique_ptr<FontResource> LoadConfiguredFont(
     const YAML::Node& entry, const std::filesystem::path& directory)
 {
-    const std::wstring familyName = DecodeFontUtf8(entry["family"].as<std::string>());
-    const int width = entry["width"].as<int>();
-    const int height = entry["height"].as<int>();
-    const std::string styleName = entry["style"].as<std::string>();
-    const int weight = entry["weight"].as<int>();
+    const std::wstring familyName = DecodeFontUtf8(entry["Family"].as<std::string>());
+    const int width = entry["Width"].as<int>();
+    const int height = entry["Height"].as<int>();
+    const std::string styleName = entry["Style"].as<std::string>();
+    const int weight = entry["Weight"].as<int>();
     if (width < 1 || width > 255 || height < 1 || height > 255) {
-        throw std::runtime_error("width和height必须在1到255之间");
+        throw std::runtime_error("Width和Height必须在1到255之间");
     }
-    const int fullWidth = entry["full_width"] ? entry["full_width"].as<int>() : width * 2;
-    const int glyphHeight = entry["glyph_height"] ? entry["glyph_height"].as<int>() : height;
-    const int rasterWidth = entry["raster_width"] ? entry["raster_width"].as<int>() : 0;
-    const int rasterHeight = entry["raster_height"] ? entry["raster_height"].as<int>() : height;
+    const int fullWidth = entry["FullWidth"] ? entry["FullWidth"].as<int>() : width * 2;
+    const int glyphHeight = entry["GlyphHeight"] ? entry["GlyphHeight"].as<int>() : height;
+    const int rasterWidth = entry["RasterWidth"] ? entry["RasterWidth"].as<int>() : 0;
+    const int rasterHeight = entry["RasterHeight"] ? entry["RasterHeight"].as<int>() : height;
     if ((fullWidth != width * 2 && fullWidth != width * 2 - 1)
         || glyphHeight < 0 || glyphHeight > 255 || rasterWidth < 0 || rasterWidth > 255
         || rasterHeight < 1 || rasterHeight > 255) {
         throw std::runtime_error("字体布局或栅格尺寸配置无效");
     }
     if (styleName != "normal" && styleName != "italic") {
-        throw std::runtime_error("style只支持normal或italic");
+        throw std::runtime_error("Style只支持normal或italic");
     }
-    if (weight != 400 && weight != 700) { throw std::runtime_error("weight只支持400或700"); }
+    if (weight != 400 && weight != 700) { throw std::runtime_error("Weight只支持400或700"); }
     const int style = (weight == 700 ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular)
         | (styleName == "italic" ? Gdiplus::FontStyleItalic : Gdiplus::FontStyleRegular);
     auto resource = std::make_unique<FontResource>();
-    if (entry["file"]) {
-        if (rasterWidth != 0) { throw std::runtime_error("私有字体文件不支持非零raster_width"); }
-        const auto file = directory / std::filesystem::path(DecodeFontUtf8(entry["file"].as<std::string>()));
+    if (entry["File"]) {
+        if (rasterWidth != 0) { throw std::runtime_error("私有字体文件不支持非零RasterWidth"); }
+        const auto file = directory / std::filesystem::path(DecodeFontUtf8(entry["File"].as<std::string>()));
         resource->collection = std::make_unique<Gdiplus::PrivateFontCollection>();
         if (resource->collection->AddFontFile(file.c_str()) != Gdiplus::Ok) {
             throw std::runtime_error("字体文件无法加载或格式不受GDI+支持");
@@ -233,13 +233,13 @@ static void LoadFontConfiguration()
         std::set<int> ids;
         // 先完整核对ID，防止重复/越界配置只发布了前半部分。
         for (const auto& entry : entries) {
-            const int id = entry["id"].as<int>();
+            const int id = entry["Id"].as<int>();
             if (id < 0 || id > kMaxFontId || !ids.insert(id).second) {
-                throw std::runtime_error("字体id必须在0到32之间且不能重复");
+                throw std::runtime_error("字体Id必须在0到32之间且不能重复");
             }
         }
         for (const auto& entry : entries) {
-            const int id = entry["id"].as<int>();
+            const int id = entry["Id"].as<int>();
             try {
                 auto font = LoadConfiguredFont(entry, gFontDirectory);
                 gFonts.insert_or_assign(id, std::move(font));
