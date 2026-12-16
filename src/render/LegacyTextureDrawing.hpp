@@ -15,6 +15,11 @@ struct LegacyTextureDevice;
 // 原 RECT 的四项 S32，顺序为 left/top/right/bottom；缓存使用同一数值顺序。
 using TextureRectangle = std::array<std::int32_t, 4>;
 
+// 图像按原顺序合成；两套字形仅写各自的目标，避免重复叠字。
+enum class TexturePass { Scene, LogicalGlyph, DisplayGlyph };
+std::uint32_t BeginGpuText() noexcept;
+void DiscardGpuDisplayBack() noexcept;
+
 // OPA01：原生贴图按设备门禁处理；模式1/2忽略整体Alpha、跳过加法效果，保留色键抠空。
 std::int32_t RenderLegacyImageTexture(
     TextureSurface* surface, const TextureRectangle& source,
@@ -26,7 +31,7 @@ std::int32_t RenderLegacyImageTexture(
 std::int32_t RenderImageTexture(
     TextureSurface* surface, const TextureRectangle& source,
     const TextureRectangle& destination, std::uint8_t mixFlags, std::uint32_t color,
-    bool linearSampling = false);
+    bool linearSampling = false, TexturePass pass = TexturePass::Scene);
 
 // R08：纯色三角形的render私有顶点，同一三角形三点颜色相同。
 struct ColorVertex {
@@ -73,7 +78,7 @@ bool DrawGpuTexture(
     TextureSurface* surface, const std::array<float, 4>& source,
     const std::array<float, 4>& destination, std::uint32_t color,
     LegacyTextureBlend sourceBlend, LegacyTextureBlend destinationBlend,
-    bool linearSampling = false) noexcept;
+    bool linearSampling = false, TexturePass pass = TexturePass::Scene) noexcept;
 bool DrawGpuTriangles(std::span<const ColorVertex> vertices, const TextureRectangle& clip) noexcept;
 bool ClearGpuBack(std::uint32_t color) noexcept;
 bool SynchronizeBackToCpu() noexcept;

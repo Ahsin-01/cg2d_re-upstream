@@ -268,6 +268,14 @@ static SIZE MeasureGlyphSize(const std::wstring_view character, const std::int32
 // R06：图集独立持有纹理；字符键包含字体类型及最多两个UTF-16码元。
 class FontGlyphCache final {
 public:
+    explicit FontGlyphCache(const UINT dpi) : dpi_(dpi) {}
+    UINT Dpi() const noexcept { return dpi_; }
+    int Pixel(const int logical) const noexcept
+    {
+        return dpi_ == USER_DEFAULT_SCREEN_DPI ? logical
+            : MulDiv(logical, static_cast<int>(dpi_), USER_DEFAULT_SCREEN_DPI);
+    }
+
     struct Glyph {
         TextureSurface* surface; // 借用本缓存Atlas拥有的纹理。
         TextureRectangle source; // 图集中的实际字形矩形，不含两像素间隔。
@@ -283,7 +291,8 @@ public:
         const std::uint64_t key = (static_cast<std::uint64_t>(fontId) << 32U) | units;
         const auto found = glyphs_.find(key);
         if (found != glyphs_.end()) { return &found->second; }
-        const SIZE size = MeasureGlyphSize(character, fontId);
+        const SIZE logical = MeasureGlyphSize(character, fontId);
+        const SIZE size {Pixel(logical.cx), Pixel(logical.cy)};
         Gdiplus::Bitmap bitmap(size.cx, size.cy, PixelFormat32bppARGB);
         if (bitmap.GetLastStatus() != Gdiplus::Ok) { return nullptr; }
         bool rendered;
@@ -296,28 +305,40 @@ public:
             format.SetLineAlignment(Gdiplus::StringAlignmentNear);
             format.SetTrimming(Gdiplus::StringTrimmingNone);
             graphics.SetSmoothingMode(Gdiplus::SmoothingModeNone);
-            graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintSingleBitPerPixelGridFit);
+            if (dpi_ == USER_DEFAULT_SCREEN_DPI) {
+                graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintSingleBitPerPixelGridFit);
+            } else {
+                // 在栅格化之前缩放字体轮廓，系统字体与私有字体共用原来的度量。
+                const auto scale = static_cast<Gdiplus::REAL>(dpi_) / USER_DEFAULT_SCREEN_DPI;
+                if (graphics.ScaleTransform(scale, scale) != Gdiplus::Ok
+                    || graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit) != Gdiplus::Ok) {
+                    return nullptr;
+                }
+            }
             graphics.SetCompositingQuality(Gdiplus::CompositingQualityAssumeLinear);
             rendered = font.GetLastStatus() == Gdiplus::Ok
                 && graphics.Clear(Gdiplus::Color(0, 0, 0, 0)) == Gdiplus::Ok
                 && graphics.DrawString(character.data(), static_cast<int>(character.size()), &font,
-                    Gdiplus::PointF(static_cast<Gdiplus::REAL>(size.cx / 2), 0), &format, &brush) == Gdiplus::Ok;
+                    Gdiplus::PointF(static_cast<Gdiplus::REAL>(logical.cx / 2), 0), &format, &brush) == Gdiplus::Ok;
         }
         if (!rendered) { return nullptr; }
 
         Atlas* atlas = nullptr;
         for (const auto& candidate : atlases_) {
             if (candidate->rowHeight != size.cy + 2) { continue; }
-            const std::int32_t y = candidate->x + size.cx + 2 <= kAtlasSize
+            const std::int32_t y = candidate->x + size.cx + 2 <= candidate->width
                 ? candidate->y : candidate->y + candidate->rowHeight;
-            if (size.cx + 2 <= kAtlasSize && y + size.cy + 2 <= kAtlasSize) {
+            if (size.cx + 2 <= candidate->width && y + size.cy + 2 <= candidate->height) {
                 atlas = candidate.get();
                 break;
             }
         }
         if (atlas == nullptr) {
             auto pending = std::make_unique<Atlas>();
-            TextureSurface* const surface = CreatePlainTextureSurface_44C8B0(kAtlasSize, kAtlasSize, 0, 0x4000);
+            pending->width = std::max<int>(kAtlasSize, size.cx + 2);
+            pending->height = std::max<int>(kAtlasSize, size.cy + 2);
+            TextureSurface* const surface = CreatePlainTextureSurface_44C8B0(
+                static_cast<std::int16_t>(pending->width), static_cast<std::int16_t>(pending->height), 0, 0x4000);
             if (surface == nullptr) { return nullptr; }
             pending->surface.Bind(surface);
             ReleaseTextureSurface(surface);
@@ -327,10 +348,10 @@ public:
             atlases_.push_back(std::move(pending));
         }
 
-        const bool newRow = atlas->x + size.cx + 2 > kAtlasSize;
+        const bool newRow = atlas->x + size.cx + 2 > atlas->width;
         const std::int32_t x = newRow ? 0 : atlas->x;
         const std::int32_t y = newRow ? atlas->y + atlas->rowHeight : atlas->y;
-        if (x + size.cx + 2 > kAtlasSize || y + size.cy + 2 > kAtlasSize) { return nullptr; }
+        if (x + size.cx + 2 > atlas->width || y + size.cy + 2 > atlas->height) { return nullptr; }
         Gdiplus::BitmapData pixels {};
         const Gdiplus::Rect source(0, 0, size.cx, size.cy);
         if (bitmap.LockBits(&source, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &pixels) != Gdiplus::Ok) {
@@ -361,18 +382,23 @@ private:
     static constexpr std::int16_t kAtlasSize = 512;
     struct Atlas {
         TextureSurfaceBinding surface;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
         std::int32_t x = 0;
         std::int32_t y = 0;
         std::int32_t rowHeight = 0;
     };
+    UINT dpi_;
     std::vector<std::unique_ptr<Atlas>> atlases_;
     std::map<std::uint64_t, Glyph> glyphs_;
 };
 
 static std::unique_ptr<FontGlyphCache> gFontGlyphCache;
+static std::unique_ptr<FontGlyphCache> gDisplayGlyphCache;
 
 void ResetFontGlyphCache() noexcept
 {
+    gDisplayGlyphCache.reset();
     gFontGlyphCache.reset();
 }
 
@@ -414,10 +440,9 @@ std::int32_t ReleaseFont_456530()
     return 0;
 }
 
-// 原函数：0x00456D70。R06：按链顺序与每条文字的纹理批次提交缓存字形。
-void RenderTextToSurface_456D70(const std::uint32_t headToken)
+static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cache, const TexturePass pass)
 {
-    if (gFontGlyphCache == nullptr) { gFontGlyphCache = std::make_unique<FontGlyphCache>(); }
+    bool complete = true;
     struct GlyphDraw {
         const FontGlyphCache::Glyph* glyph;
         std::int32_t x;
@@ -427,14 +452,18 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
         std::int32_t x = record->x;
         const std::uint32_t color = kTextColors[record->color & 0x7FU];
         const bool shadow = (record->color & 0x80U) == 0 && record->color != 127;
+        auto pixelClip = record->clipRectangle;
+        if (pixelClip) {
+            for (auto& edge : *pixelClip) edge = cache.Pixel(edge);
+        }
         std::map<TextureSurface*, std::vector<GlyphDraw>> batches;
         for (std::size_t offset = 0; offset < record->text.size();) {
             const std::size_t next = cg::text::Next(record->text, offset);
             const auto character = std::wstring_view(record->text).substr(offset, next - offset);
             offset = next;
+            const SIZE size = MeasureGlyphSize(character, record->fontType);
             if (record->clipRectangle) {
                 const auto& clip = *record->clipRectangle;
-                const SIZE size = MeasureGlyphSize(character, record->fontType);
                 const int shadowOffset = shadow ? 1 : 0;
                 // 先用完整字形（含阴影）范围剔除，边界相交才查询/生成纹理并精确裁剪。
                 if (x + size.cx + shadowOffset <= clip[0] || x >= clip[2]
@@ -443,10 +472,13 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
                     continue;
                 }
             }
-            const auto* glyph = gFontGlyphCache->FindOrCreate(character, record->fontType);
-            if (glyph == nullptr) { continue; }
+            const auto* glyph = cache.FindOrCreate(character, record->fontType);
+            if (glyph == nullptr) {
+                if (pass == TexturePass::DisplayGlyph) return false;
+                continue;
+            }
             batches[glyph->surface].push_back({glyph, x});
-            x += glyph->source[2] - glyph->source[0];
+            x += size.cx; // 始终累加逻辑字宽，不累加逐字取整后的物理宽度。
         }
         for (const auto& [surface, draws] : batches) {
             for (const GlyphDraw& draw : draws) {
@@ -455,10 +487,11 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
                 const std::int32_t height = source[3] - source[1];
                 const auto drawTexture = [&](const int offset, const std::uint32_t tint) {
                     auto clippedSource = source;
-                    TextureRectangle destination {draw.x + offset, record->y + offset,
-                        draw.x + width + offset, record->y + height + offset};
-                    if (record->clipRectangle) {
-                        const auto& clip = *record->clipRectangle;
+                    const int left = cache.Pixel(draw.x + offset);
+                    const int top = cache.Pixel(record->y + offset);
+                    TextureRectangle destination {left, top, left + width, top + height};
+                    if (pixelClip) {
+                        const auto& clip = *pixelClip;
                         const TextureRectangle visible {
                             std::max(destination[0], clip[0]), std::max(destination[1], clip[1]),
                             std::min(destination[2], clip[2]), std::min(destination[3], clip[3])};
@@ -470,11 +503,31 @@ void RenderTextToSurface_456D70(const std::uint32_t headToken)
                         clippedSource[3] -= destination[3] - visible[3];
                         destination = visible;
                     }
-                    static_cast<void>(RenderImageTexture(surface, clippedSource, destination, 0, tint));
+                    if (RenderImageTexture(surface, clippedSource, destination, 0, tint, false, pass) != 0) {
+                        complete = false;
+                    }
                 };
                 if (shadow) drawTexture(1, 0x9F000000U);
                 drawTexture(0, color);
             }
+        }
+    }
+    return complete;
+}
+
+// 原函数：0x00456D70。每条链在原队列位置绘制，避免后续弹窗被高清文字穿透。
+void RenderTextToSurface_456D70(const std::uint32_t headToken)
+{
+    if (!gFontGlyphCache) gFontGlyphCache = std::make_unique<FontGlyphCache>(USER_DEFAULT_SCREEN_DPI);
+    const UINT dpi = BeginGpuText();
+    if (gDisplayGlyphCache && gDisplayGlyphCache->Dpi() != dpi) gDisplayGlyphCache.reset();
+    static_cast<void>(RenderGlyphChain(headToken, *gFontGlyphCache, TexturePass::LogicalGlyph));
+    if (dpi != USER_DEFAULT_SCREEN_DPI) {
+        if (!gDisplayGlyphCache) gDisplayGlyphCache = std::make_unique<FontGlyphCache>(dpi);
+        if (!RenderGlyphChain(headToken, *gDisplayGlyphCache, TexturePass::DisplayGlyph)) {
+            // 逻辑帧已经包含本链，不能发布缺字或部分叠字的显示目标。
+            DiscardGpuDisplayBack();
+            m_log_iw(L"[render] 高清字形绘制失败，改用已绘制的逻辑画面。\n");
         }
     }
 }

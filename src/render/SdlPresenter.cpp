@@ -73,6 +73,8 @@ struct SdlPresenter::Impl {
     SDL_Renderer* renderer = nullptr;
     SDL_Texture* texture = nullptr;
     SDL_Texture* backTarget = nullptr; // GRT01：整帧合成的持久 GPU Back。
+    SDL_Texture* displayBack = nullptr; // 首批文字前按需展开；不参与 CPU/Temp 回读。
+    UINT displayDpi = 0; // 0 表示当前只有逻辑 Back 有效。
     HWND nativeWindow = nullptr; // 借用外部窗口，不参与销毁。
     SDL_Texture* completedGame = nullptr; // 窗口重绘只读取已完成帧，不能提前展示正在绘制的 Back。
     SDL_Texture* caption = nullptr;
@@ -90,6 +92,40 @@ struct SdlPresenter::Impl {
     bool watchingEvents {false};
     // 观察器可能在其他线程执行；只发布失效，不接触资源或上层状态。
     std::atomic<bool> resourcesLost {false};
+
+    bool EnsureFrame(SDL_Texture*& frame, const int w, const int h) noexcept
+    {
+        if (frame && frame->w == w && frame->h == h) return true;
+        SDL_Texture* next = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+            SDL_TEXTUREACCESS_TARGET, w, h);
+        if (!next) return false;
+        if (!SDL_SetTextureBlendMode(next, SDL_BLENDMODE_NONE)
+            || !SDL_SetTextureScaleMode(next, SDL_SCALEMODE_NEAREST)) {
+            SDL_DestroyTexture(next);
+            return false;
+        }
+        if (frame) SDL_DestroyTexture(frame);
+        frame = next;
+        return true;
+    }
+
+    bool SelectDisplay(const bool logicalCoordinates) const noexcept
+    {
+        // SDL 的 scale 和 clip 属于各自渲染目标。高清字形已换算过像素，不能再次缩放。
+        return SDL_SetRenderTarget(renderer, displayBack)
+            && SDL_SetRenderScale(renderer,
+                logicalCoordinates ? static_cast<float>(displayBack->w) / width : 1.0f,
+                logicalCoordinates ? static_cast<float>(displayBack->h) / height : 1.0f);
+    }
+
+    bool CopyFrame(SDL_Texture* source, SDL_Texture* target) const noexcept
+    {
+        const bool enlarge = source->w < target->w || source->h < target->h;
+        return SDL_SetRenderTarget(renderer, target)
+            && SDL_SetRenderScale(renderer, 1.0f, 1.0f)
+            && SDL_SetTextureScaleMode(source, enlarge ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_NEAREST)
+            && SDL_RenderTexture(renderer, source, nullptr, nullptr);
+    }
 
     static bool SDLCALL ObserveRenderEvent(void* userdata, SDL_Event* event) noexcept
     {
@@ -110,6 +146,7 @@ struct SdlPresenter::Impl {
         platform::ReleaseSessionCaptionAssets(captionAssets);
         if (caption) SDL_DestroyTexture(caption);
         if (completedGame) SDL_DestroyTexture(completedGame);
+        if (displayBack) SDL_DestroyTexture(displayBack);
         if (texture != nullptr) {
             SDL_DestroyTexture(texture);
         }
@@ -258,11 +295,7 @@ bool SdlPresenter::Create(
         return FailSdl(L"Initialize opaque GPU Back");
     }
     if (nativeWindow == platform::gLegacyWindow) {
-        pending->completedGame = SDL_CreateTexture(pending->renderer, SDL_PIXELFORMAT_ARGB8888,
-            SDL_TEXTUREACCESS_TARGET, width, height);
-        if (!pending->completedGame
-            || !SDL_SetTextureBlendMode(pending->completedGame, SDL_BLENDMODE_NONE)
-            || !SDL_SetTextureScaleMode(pending->completedGame, SDL_SCALEMODE_NEAREST)
+        if (!pending->EnsureFrame(pending->completedGame, width, height)
             || !SDL_SetRenderTarget(pending->renderer, pending->completedGame)
             || !SDL_SetRenderDrawColor(pending->renderer, 0, 0, 0, 255)
             || !SDL_RenderClear(pending->renderer)
@@ -321,11 +354,22 @@ bool SdlPresenter::Present(std::span<const std::uint32_t> pixels, int pitchBytes
         }
         impl_->cpuModified = false;
         impl_->gpuModified = false;
+        impl_->displayDpi = 0;
     }
-    if (impl_->completedGame && (!SDL_SetRenderTarget(impl_->renderer, impl_->completedGame)
-        || !SDL_RenderTexture(impl_->renderer, impl_->backTarget, nullptr, nullptr))) {
-        impl_->resourcesLost.store(true, std::memory_order_relaxed);
-        return FailSdl(L"Retain completed game frame");
+    if (impl_->completedGame) {
+        // 完成帧只随 DPI 换尺寸，不随本帧有无文字反复分配。
+        const UINT dpi = platform::SessionGameDpi(impl_->nativeWindow);
+        const SIZE size = platform::SessionGameSize(dpi);
+        if (impl_->displayDpi != dpi) impl_->displayDpi = 0;
+        SDL_Texture* const frame = impl_->displayDpi ? impl_->displayBack : impl_->backTarget;
+        if (!impl_->EnsureFrame(impl_->completedGame, size.cx, size.cy)
+            || !impl_->CopyFrame(frame, impl_->completedGame)) {
+            impl_->resourcesLost.store(true, std::memory_order_relaxed);
+            return FailSdl(L"Retain completed game frame");
+        }
+        if (impl_->displayBack && dpi == USER_DEFAULT_SCREEN_DPI) {
+            SDL_DestroyTexture(std::exchange(impl_->displayBack, nullptr));
+        }
     }
     return RepaintWindow();
 }
@@ -375,6 +419,10 @@ bool SdlPresenter::RepaintWindow() noexcept
         }
         gameTexture = state.completedGame;
         destination = {float(game.left), float(game.top), float(game.right - game.left), float(game.bottom - game.top)};
+        const bool enlarge = gameTexture->w < game.right - game.left || gameTexture->h < game.bottom - game.top;
+        if (!SDL_SetTextureScaleMode(gameTexture, enlarge ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_NEAREST)) {
+            return fail(L"Set completed frame sampling");
+        }
         title = {0, 0, float(width), float(height)};
     }
     // 清屏颜色即三侧边框，标题与游戏分别输出，不向游戏截图或任一会话加入标题像素。
@@ -414,13 +462,42 @@ bool SdlPresenter::PrepareGpuFrame() noexcept
     return true;
 }
 
+std::uint32_t SdlPresenter::BeginText() noexcept
+{
+    if (!impl_ || !impl_->completedGame) return USER_DEFAULT_SCREEN_DPI;
+    auto& state = *impl_;
+    const UINT dpi = platform::SessionGameDpi(state.nativeWindow);
+    if (state.displayDpi == dpi) return dpi;
+    state.displayDpi = 0;
+    if (dpi == USER_DEFAULT_SCREEN_DPI) return dpi;
+    const SIZE size = platform::SessionGameSize(dpi);
+    if (!PrepareGpuFrame()
+        || !state.EnsureFrame(state.displayBack, size.cx, size.cy)
+        || !state.CopyFrame(state.backTarget, state.displayBack)) {
+        state.resourcesLost.store(true, std::memory_order_relaxed);
+        static_cast<void>(FailSdl(L"Prepare DPI text frame"));
+        return USER_DEFAULT_SCREEN_DPI;
+    }
+    state.displayDpi = dpi;
+    return dpi;
+}
+
+void SdlPresenter::DiscardDisplayBack() noexcept
+{
+    if (impl_) impl_->displayDpi = 0;
+}
+
 bool SdlPresenter::DrawTexture(
     TextureSurface* const surface, const std::array<float, 4>& source,
     const std::array<float, 4>& destination, const std::uint32_t color,
     const LegacyTextureBlend sourceBlend, const LegacyTextureBlend destinationBlend,
-    const bool linearSampling) noexcept
+    const bool linearSampling, const TexturePass pass) noexcept
 {
-    if (!PrepareGpuFrame()) { return false; }
+    if (pass == TexturePass::DisplayGlyph) {
+        if (!impl_ || !impl_->displayDpi || !impl_->SelectDisplay(false)) {
+            return FailSdl(L"Select DPI glyph target");
+        }
+    } else if (!PrepareGpuFrame()) { return false; }
     SDL_BlendMode blend;
     if (sourceBlend == LegacyTextureBlend::One && destinationBlend == LegacyTextureBlend::Zero) {
         blend = SDL_BLENDMODE_NONE;
@@ -440,11 +517,15 @@ bool SdlPresenter::DrawTexture(
     const auto green = static_cast<std::uint8_t>(color >> 8);
     const auto blue = static_cast<std::uint8_t>(color);
     const auto alpha = static_cast<std::uint8_t>(color >> 24);
+    const bool mirror = pass == TexturePass::Scene && impl_->displayDpi != 0;
     bool drawn;
     if (surface == nullptr) {
-        drawn = SDL_SetRenderDrawBlendMode(impl_->renderer, blend)
-            && SDL_SetRenderDrawColor(impl_->renderer, red, green, blue, alpha)
-            && SDL_RenderFillRect(impl_->renderer, &output);
+        const auto fill = [&] {
+            return SDL_SetRenderDrawBlendMode(impl_->renderer, blend)
+                && SDL_SetRenderDrawColor(impl_->renderer, red, green, blue, alpha)
+                && SDL_RenderFillRect(impl_->renderer, &output);
+        };
+        drawn = fill() && (!mirror || (impl_->SelectDisplay(true) && fill()));
     } else {
         SDL_Texture* const texture = GetTextureGpuTexture(surface, impl_->renderer, premultiplyAlpha);
         if (texture == nullptr) { return FailSdl(L"Upload image texture"); }
@@ -460,14 +541,22 @@ bool SdlPresenter::DrawTexture(
         const auto modGreen = static_cast<std::uint8_t>((green * colorAlpha + 127u) / 255u);
         const auto modBlue = static_cast<std::uint8_t>((blue * colorAlpha + 127u) / 255u);
         // 共享纹理可能随后用于普通绘制，每次提交均明确采样模式。
-        drawn = SDL_SetTextureScaleMode(texture, linearSampling ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)
-            && SDL_SetTextureColorMod(texture, modRed, modGreen, modBlue)
+        const auto draw = [&](const SDL_ScaleMode sampling) {
+            return SDL_SetTextureScaleMode(texture, sampling)
+                && SDL_RenderTextureRotated(impl_->renderer, texture, &input, &output, 0.0, nullptr, flip);
+        };
+        drawn = SDL_SetTextureColorMod(texture, modRed, modGreen, modBlue)
             && SDL_SetTextureAlphaMod(texture, alpha)
             && SDL_SetTextureBlendMode(texture, blend)
-            && SDL_RenderTextureRotated(impl_->renderer, texture, &input, &output, 0.0, nullptr, flip);
+            && draw(linearSampling ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)
+            && (!mirror || (impl_->SelectDisplay(true)
+                && draw(linearSampling ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART)));
     }
-    if (!drawn) { return FailSdl(L"Draw GPU rectangle"); }
-    impl_->gpuModified = true;
+    if (!drawn) {
+        if (impl_->displayDpi) impl_->resourcesLost.store(true, std::memory_order_relaxed);
+        return FailSdl(L"Draw GPU rectangle");
+    }
+    if (pass != TexturePass::DisplayGlyph) impl_->gpuModified = true;
     return true;
 }
 
@@ -487,15 +576,20 @@ bool SdlPresenter::DrawTriangles(
              static_cast<std::uint8_t>(color) / 255.0f,
              static_cast<std::uint8_t>(color >> 24) / 255.0f}, {0, 0}});
     }
-    SDL_Rect previous;
-    const bool hadClip = SDL_RenderClipEnabled(impl_->renderer);
-    if (!SDL_GetRenderClipRect(impl_->renderer, &previous)) { return FailSdl(L"Read GPU clip"); }
     const SDL_Rect rectangle {clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]};
-    const bool drawn = SDL_SetRenderClipRect(impl_->renderer, &rectangle)
-        && SDL_SetRenderDrawBlendMode(impl_->renderer, SDL_BLENDMODE_BLEND)
-        && SDL_RenderGeometry(impl_->renderer, nullptr, native.data(), static_cast<int>(native.size()), nullptr, 0);
-    const bool restored = SDL_SetRenderClipRect(impl_->renderer, hadClip ? &previous : nullptr);
-    if (!drawn || !restored) { return FailSdl(L"Draw GPU triangles"); }
+    const auto draw = [&] {
+        SDL_Rect previous;
+        const bool hadClip = SDL_RenderClipEnabled(impl_->renderer);
+        if (!SDL_GetRenderClipRect(impl_->renderer, &previous)) return false;
+        const bool drawn = SDL_SetRenderClipRect(impl_->renderer, &rectangle)
+            && SDL_SetRenderDrawBlendMode(impl_->renderer, SDL_BLENDMODE_BLEND)
+            && SDL_RenderGeometry(impl_->renderer, nullptr, native.data(), static_cast<int>(native.size()), nullptr, 0);
+        return SDL_SetRenderClipRect(impl_->renderer, hadClip ? &previous : nullptr) && drawn;
+    };
+    if (!draw() || (impl_->displayDpi && (!impl_->SelectDisplay(true) || !draw()))) {
+        if (impl_->displayDpi) impl_->resourcesLost.store(true, std::memory_order_relaxed);
+        return FailSdl(L"Draw GPU triangles");
+    }
     impl_->gpuModified = true;
     return true;
 }
@@ -512,6 +606,7 @@ bool SdlPresenter::ClearFrame(const std::uint32_t color) noexcept
     impl_->gpuDrawing = true;
     impl_->cpuModified = false;
     impl_->gpuModified = true;
+    impl_->displayDpi = 0;
     return true;
 }
 
@@ -537,16 +632,20 @@ void SdlPresenter::MarkCpuFrameModified() noexcept
     if (impl_ != nullptr) {
         impl_->cpuModified = true;
         impl_->gpuModified = false;
+        impl_->displayDpi = 0;
     }
 }
+
+std::uint32_t BeginGpuText() noexcept { return gRendererPresenter.BeginText(); }
+void DiscardGpuDisplayBack() noexcept { gRendererPresenter.DiscardDisplayBack(); }
 
 bool DrawGpuTexture(TextureSurface* const surface, const std::array<float, 4>& source,
     const std::array<float, 4>& destination, const std::uint32_t color,
     const LegacyTextureBlend sourceBlend, const LegacyTextureBlend destinationBlend,
-    const bool linearSampling) noexcept
+    const bool linearSampling, const TexturePass pass) noexcept
 {
     const bool drawn = gRendererPresenter.DrawTexture(
-        surface, source, destination, color, sourceBlend, destinationBlend, linearSampling);
+        surface, source, destination, color, sourceBlend, destinationBlend, linearSampling, pass);
     if (!drawn) { m_log_iw(L"[render] %ls\n", gRendererPresenter.LastError()); }
     return drawn;
 }
@@ -757,7 +856,16 @@ void TakeScreenshot_453760(session::ClientSession& session)
             message = std::format(L"画面储存失败(G2)。({})" /* 原常量参考：0x0055661C。 */, path);
         } else {
             const HGDIOBJ previous = SelectObject(compatible, bitmap);
-            if (!BitBlt(compatible, 0, 0, 640, 480, desktop, origin.x, origin.y, SRCCOPY)) {
+            // BVT01 仍截取左上角逻辑 640×480，不能只截放大后的左上部分。
+            const UINT dpi = platform::SessionGameDpi(window);
+            const bool captured = dpi == USER_DEFAULT_SCREEN_DPI
+                ? BitBlt(compatible, 0, 0, 640, 480, desktop, origin.x, origin.y, SRCCOPY) != FALSE
+                : SetStretchBltMode(compatible, HALFTONE) != 0
+                    && SetBrushOrgEx(compatible, 0, 0, nullptr)
+                    && StretchBlt(compatible, 0, 0, 640, 480, desktop, origin.x, origin.y,
+                        MulDiv(640, dpi, USER_DEFAULT_SCREEN_DPI),
+                        MulDiv(480, dpi, USER_DEFAULT_SCREEN_DPI), SRCCOPY);
+            if (!captured) {
                 message = std::format(L"画面储存失败(G3)。({})" /* 原常量参考：0x005565F8。 */, path);
             } else {
                 static_cast<void>(SelectObject(compatible, previous));

@@ -8,6 +8,8 @@ struct SDL_Renderer;
 namespace cg::platform {
 
 // 窗口外框包含标题；输入、呈现和截图使用同一客户区内游戏矩形。
+UINT SessionGameDpi(HWND window) noexcept;
+SIZE SessionGameSize(UINT windowDpi) noexcept;
 void AdjustSessionWindowRect(RECT& rectangle, UINT dpi) noexcept;
 RECT SessionGameRect(HWND window) noexcept;
 // 只在标题缓存失效时调用；目标纹理由呈现器持有，坐标为外框像素。

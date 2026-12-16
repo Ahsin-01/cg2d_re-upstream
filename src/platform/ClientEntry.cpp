@@ -517,6 +517,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previousInstance, LPWSTR comma
         }
         return launch == LaunchResult::SenderComplete ? 0 : 1;
     }
+    // SDL 包装现有 HWND 时再声明已晚；关闭游戏缩放时也要避免系统拉伸整窗。
+    const auto perMonitor = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2;
+    const auto setProcessDpi = reinterpret_cast<decltype(&SetProcessDpiAwarenessContext)>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"));
+    if ((!setProcessDpi || !setProcessDpi(perMonitor))
+        && !AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), perMonitor)
+        && !SetThreadDpiAwarenessContext(perMonitor)
+        && !SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE)) {
+        OutputDebugStringW(L"无法设置逐显示器 DPI 感知，沿用当前线程的 DPI 模式。\n");
+    }
     static_cast<void>(ReadTickCount64()); // CTM01：在入口建立统一启动计时基线。
 
     const ClientTimerResolution timerResolution;

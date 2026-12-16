@@ -182,6 +182,18 @@ void RouteSessionKeyRelease(const std::uint32_t key, const bool useCurrentWhenUn
 static MouseCoordinates MapMouseCoordinates(const std::uint32_t packedCoordinates)
 {
     const RECT game = SessionGameRect(reinterpret_cast<HWND>(gLegacyWindow));
+    if (gDpiScaling && !IsRectEmpty(&game)) {
+        // 跨标题或窗口左侧抬起时先按有符号坐标向下取整，再转回原 W16。
+        const auto map = [](const int offset, const int logical, const int physical) {
+            const auto value = static_cast<std::int64_t>(offset) * logical;
+            return static_cast<std::uint16_t>((value < 0 ? value - physical + 1 : value) / physical);
+        };
+        const auto y = map(static_cast<std::int16_t>(HIWORD(packedCoordinates)) - game.top,
+            gWindowHeight, game.bottom - game.top);
+        const auto x = map(static_cast<std::int16_t>(LOWORD(packedCoordinates)) - game.left,
+            gWindowWidth, game.right - game.left);
+        return MouseCoordinates {x, y};
+    }
     // 先转回原游戏客户区，再保留原 W16 读取（含跨标题抬起时的负坐标）。
     const std::int32_t x = static_cast<std::uint16_t>(LOWORD(packedCoordinates) - game.left);
     const std::int32_t y = static_cast<std::uint16_t>(HIWORD(packedCoordinates) - game.top);
@@ -280,8 +292,10 @@ LRESULT CALLBACK WindowProcedure(
         if (IsRectEmpty(&game)) return 0;
         gCurrentClientWidth = static_cast<std::uint32_t>(game.right - game.left);
         gCurrentClientHeight = static_cast<std::uint32_t>(game.bottom - game.top);
-        if (gCurrentClientWidth == static_cast<std::uint32_t>(gWindowWidth)
-            && gCurrentClientHeight == static_cast<std::uint32_t>(gWindowHeight)) {
+        const UINT dpi = GetDpiForWindow(window);
+        const SIZE expected = SessionGameSize(dpi);
+        if (gCurrentClientWidth == static_cast<std::uint32_t>(expected.cx)
+            && gCurrentClientHeight == static_cast<std::uint32_t>(expected.cy)) {
             gWindowResizePhase = 0;
             return 0;
         }
@@ -291,10 +305,10 @@ LRESULT CALLBACK WindowProcedure(
             RECT rect {};
             GetWindowRect(window, &rect);
             const std::int32_t outerWidth =
-                rect.right + gWindowWidth
+                rect.right + expected.cx
                 - static_cast<std::int32_t>(gCurrentClientWidth) - rect.left;
             const std::int32_t outerHeight =
-                rect.bottom + gWindowHeight
+                rect.bottom + expected.cy
                 - static_cast<std::int32_t>(gCurrentClientHeight) - rect.top;
             SetWindowPos(
                 window,
@@ -312,8 +326,8 @@ LRESULT CALLBACK WindowProcedure(
 
         gWindowResizePhase = 2;
         RECT rect {};
-        SetRect(&rect, 0, 0, gWindowWidth, gWindowHeight);
-        AdjustSessionWindowRect(rect, GetDpiForWindow(window));
+        SetRect(&rect, 0, 0, expected.cx, expected.cy);
+        AdjustSessionWindowRect(rect, dpi);
         SetWindowPos(
             window,
             HWND_NOTOPMOST,
