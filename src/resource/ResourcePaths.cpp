@@ -2,6 +2,7 @@
 
 #include "cg/resource/GraphicInfo.hpp"
 #include "cg/resource/GraphicRead.hpp"
+#include "cg/render/Font.hpp"
 #include "cg/render/Palette.hpp"
 #include "cg/platform/Startup.hpp"
 #include "cg/platform/LegacyWindow.hpp"
@@ -276,6 +277,7 @@ int BuildResourcePaths()
             }
         }
         login::LoadLoginServerGroups(config);
+        render::SetFontConfiguration(config["Fonts"]);
         for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
             BinSet& set = gBinSets[slot];
             gGraphicPaths[slot] = set.graphic.data();

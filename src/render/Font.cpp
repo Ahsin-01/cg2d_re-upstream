@@ -17,7 +17,6 @@
 #include <bit>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <map>
 #include <memory>
@@ -78,7 +77,7 @@ static const TextPendingRecord* FindTextPendingRecord(const std::uint32_t token)
     return token == 0 ? nullptr : &cg::render::gTextQueue.records[token - 1];
 }
 
-// FC02：原字体表仍在font.yml；0号兜底恢复迁移前布局与字形度量。
+// FC02：0号兜底保留迁移前布局与字形度量。
 static constexpr FontMetrics kFallbackFontMetrics {9, 17, 17, 17, 0, 0, 0, 0};
 
 // FC01：会话先于所有GDI+资源创建，并在它们释放后关闭。
@@ -210,18 +209,27 @@ static std::unique_ptr<FontResource> LoadConfiguredFont(
     return resource;
 }
 
+// FC03：启动配置先于窗口加载，只保留字体列表和当时的目录，供字体重建复用。
+static YAML::Node gFontEntries;
+static std::filesystem::path gFontDirectory;
+
+void SetFontConfiguration(const YAML::Node& entries)
+{
+    gFontEntries.reset();
+    if (!entries.IsDefined()) return;
+    if (!entries.IsSequence()) {
+        m_log_iw(L"cgmsv.yml 的 Fonts 必须是列表，使用0号默认字体。\n");
+        return;
+    }
+    gFontDirectory = std::filesystem::current_path();
+    gFontEntries.reset(YAML::Clone(entries));
+}
+
 static void LoadFontConfiguration()
 {
+    const auto& entries = gFontEntries;
+    if (!entries.IsSequence()) return;
     try {
-        const auto path = std::filesystem::absolute(L"font.yml");
-        if (!std::filesystem::exists(path)) { return; }
-        std::ifstream stream(path, std::ios::binary);
-        if (!stream) { throw std::runtime_error("无法打开font.yml"); }
-        const YAML::Node root = YAML::Load(stream);
-        if (!root.IsMap() || !root["fonts"].IsSequence()) {
-            throw std::runtime_error("font.yml根节点必须包含fonts列表");
-        }
-        const YAML::Node entries = root["fonts"];
         std::set<int> ids;
         // 先完整核对ID，防止重复/越界配置只发布了前半部分。
         for (const auto& entry : entries) {
@@ -233,17 +241,17 @@ static void LoadFontConfiguration()
         for (const auto& entry : entries) {
             const int id = entry["id"].as<int>();
             try {
-                auto font = LoadConfiguredFont(entry, path.parent_path());
+                auto font = LoadConfiguredFont(entry, gFontDirectory);
                 gFonts.insert_or_assign(id, std::move(font));
             } catch (const std::exception& error) {
                 if (id != 0) { gFonts.erase(id); }
                 static_cast<void>(error);
-                m_log_iw(L"font.yml 字体%d加载失败，使用0号字体：%hs\n", id, error.what());
+                m_log_iw(L"cgmsv.yml Fonts 字体%d加载失败，使用0号字体：%hs\n", id, error.what());
             }
         }
     } catch (const std::exception& error) {
         static_cast<void>(error);
-        m_log_iw(L"font.yml读取失败，使用0号默认字体：%hs\n", error.what());
+        m_log_iw(L"cgmsv.yml Fonts 读取失败，使用0号默认字体：%hs\n", error.what());
     }
 }
 
@@ -368,7 +376,7 @@ void ResetFontGlyphCache() noexcept
     gFontGlyphCache.reset();
 }
 
-// 原[456190,456528)；FC01先保证0号兜底，再从font.yml注册所有字体。
+// 原[456190,456528)；先保证0号兜底，再按 cgmsv.yml 的 Fonts 注册字体。
 std::int32_t InitializeFont_456190(const std::int32_t)
 {
     static_cast<void>(ReleaseFont_456530());
