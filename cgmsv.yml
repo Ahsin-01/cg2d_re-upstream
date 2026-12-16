@@ -335,39 +335,63 @@ Fonts:
     Style: normal
     Weight: 700
 
-# 战斗技能特效。Effects 为空时沿用原效果；启用示例时删掉 []，取消对应条目的注释，填写实际编号。
+# 战斗技能特效。Effects 留空时沿用原效果；启用示例时取消对应条目的整组注释，填写实际编号。
 # SkillId、TechId 均必填。每类只按原始 TechId 匹配，重复时取第一条，0 不是通配符。
 # Bow、Knife 使用图片编号 GraphicNo，其余使用动画编号 AnimeNo。
 # TechId 6100..6899 可选填 CastingAnime 替换施法闪光，省略时保留原动画。
 EffectHook:
   SpiracleShot:  # 气功弹
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110016 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110016
   BlastWave:  # 冲击波
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 104222 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 104222
   MagicEffect:  # 魔法，TechId 1900..3199
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110032 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110032
   HealEffect:  # 补血，TechId 6100..6399
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110088, CastingAnime: 110084 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110088
+      #   CastingAnime: 110084
   RecoveryEffect:  # 恢复，TechId 6400..6699
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110179, CastingAnime: 110084 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110179
+      #   CastingAnime: 110084
   StatusRecoverEffect:  # 状态恢复，TechId 6700..6799
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110011, CastingAnime: 110059 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110011
+      #   CastingAnime: 110059
   ReviveEffect:  # 复活，TechId 6800..6899
-    Effects: []
-      # - { SkillId: 0, TechId: 0, AnimeNo: 110060, CastingAnime: 110084 }
+    Effects:
+      # - SkillId: 0
+      #   TechId: 0
+      #   AnimeNo: 110060
+      #   CastingAnime: 110084
   RangeHit:
     Bow:  # 弓箭
-      Effects: []
-        # - { SkillId: 0, TechId: 0, GraphicNo: 22050 }
+      Effects:
+        # - SkillId: 0
+        #   TechId: 0
+        #   GraphicNo: 22050
     Knife:  # 小刀
-      Effects: []
-        # - { SkillId: 0, TechId: 0, GraphicNo: 22090 }
+      Effects:
+        # - SkillId: 0
+        #   TechId: 0
+        #   GraphicNo: 22090
     Boomerang:  # 回力镖
-      Effects: []
-        # - { SkillId: 0, TechId: 0, AnimeNo: 103000 }
+      Effects:
+        # - SkillId: 0
+        #   TechId: 0
+        #   AnimeNo: 103000
