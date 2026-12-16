@@ -36,7 +36,7 @@ public:
         std::uintptr_t nativeWindow, int width, int height, const char* driver) noexcept;
 
     // 呈现 GPU Back；纯 CPU 调用或 CPU 标脏时先上传 0x00RRGGBB 镜像。
-    // 已有 GPU 绘制不会被未更新的 CPU 镜像覆盖，游戏画面放大使用 PixelArt。
+    // 已有 GPU 绘制不会被未更新的 CPU 镜像覆盖，游戏底图放大可用 DoG 2× 或 PixelArt。
     // pitchBytes 须为正、为 4 的倍数且至少 width * 4；允许行间 padding。
     // pixels 须覆盖至最后一行的最后一个像素，不要求末行尾部 padding。
     // 调用期间源数据须有效且不被并发修改，本类不保留 pixels 的引用。
@@ -44,9 +44,10 @@ public:
     // 窗口曝光或标题状态变化时复用最近完成的游戏帧，不读写正在绘制的 Back。
     [[nodiscard]] bool RepaintWindow() noexcept;
 
-    // 首批高清文字前，从逻辑 Back 建立同一时刻的显示目标。
+    // 高清文字及过场共用同一时刻的显示目标。
     [[nodiscard]] std::uint32_t BeginText() noexcept;
     void DiscardDisplayBack() noexcept;
+    void CaptureDisplayTemp() noexcept;
     // GRT01：源／目标为 left/top/right/bottom；反向源边界表达翻转。
     [[nodiscard]] bool DrawTexture(
         TextureSurface* surface, const std::array<float, 4>& source,
@@ -83,6 +84,7 @@ private:
     bool Fail(const wchar_t* operation, std::wstring_view detail) noexcept;
     bool FailSdl(const wchar_t* operation) noexcept;
     bool PrepareGpuFrame() noexcept;
+    std::uint32_t PrepareDisplay(std::uint32_t dpi, bool reconstruct) noexcept;
 };
 
 // 原 628FC8：所有绘制消费者共享的完整 W32 帧槽，Flip 每次翻转。

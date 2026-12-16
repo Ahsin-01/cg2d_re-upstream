@@ -19,6 +19,7 @@ using TextureRectangle = std::array<std::int32_t, 4>;
 enum class TexturePass { Scene, LogicalGlyph, DisplayGlyph };
 std::uint32_t BeginGpuText() noexcept;
 void DiscardGpuDisplayBack() noexcept;
+void CaptureGpuDisplayTemp() noexcept;
 
 // OPA01：原生贴图按设备门禁处理；模式1/2忽略整体Alpha、跳过加法效果，保留色键抠空。
 std::int32_t RenderLegacyImageTexture(

@@ -250,6 +250,8 @@ int BuildResourcePaths()
         const YAML::Node config = YAML::LoadFile("cgmsv.yml");
         const YAML::Node dpiScaling = config["DpiScaling"];
         platform::gDpiScaling = !dpiScaling.IsDefined() || dpiScaling.as<bool>();
+        const YAML::Node anime4K = config["Anime4K"];
+        platform::gAnime4K = !anime4K.IsDefined() || anime4K.as<bool>();
         const YAML::Node sets = config["BinLoader"];
         if (!sets.IsSequence() || sets.size() == 0 || sets.size() > BinLoaderMaxGroups) {
             throw std::runtime_error("BinLoader requires 1-32 resource groups.");
