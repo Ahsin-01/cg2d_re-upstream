@@ -433,15 +433,15 @@ void ProcessLuaSessionMessages(session::ClientSession& session) {
             if (runtime.shuttingDown) return;
             if (!event || !event->active || event->owner != L || event->callbackRef == LUA_REF_NONE) continue;
             if (!lua_checkstack(L, 2)) {
-                m_log_iw(L"[Lua] Bridge.SessionOnRecv stack unavailable\n");
+                LuaLogError("Bridge.SessionOnRecv", "stack unavailable");
                 continue;
             }
             const int top = lua_gettop(L);
             LuaSessionMessageDelivery delivery{event->callbackRef, &message};
             lua_pushcfunction(L, DeliverSessionMessage);
             lua_pushlightuserdata(L, &delivery);
-            if (lua_pcall(L, 1, 0, 0) != 0)
-                m_log_iw(L"[Lua] Bridge.SessionOnRecv failed: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 1, 0, 0) != 0)
+                LuaLogError("Bridge.SessionOnRecv failed", lua_tostring(L, -1));
             lua_settop(L, top);
         }
     }
@@ -976,8 +976,8 @@ static int CallWindowCallback(lua_State* L, int callbackRef, const char* name, L
     lua_rawgeti(L, LUA_REGISTRYINDEX, callbackRef);
     if (lua_isfunction(L, -1)) {
         PushWindowRef(L, windowRef);
-        if (lua_pcall(L, 1, 1, 0) != 0) {
-            m_log_iw(L"[LUA] call lua %hs error: %hs\n", name, lua_tostring(L, -1));
+        if (LuaProtectedCall(L, 1, 1, 0) != 0) {
+            LuaLogError(name, lua_tostring(L, -1));
         } else if (!lua_isnil(L, -1)) {
             result = lua_toboolean(L, -1) ? 1 : 0;
         }
@@ -2148,8 +2148,8 @@ static void LuaCallPacketRecvEvent(const std::shared_ptr<LuaEventRegistration>& 
                 lua_rawseti(L, -2, i);
             }
         }
-        if (lua_pcall(L, 2, 0, 0) != 0) {
-            m_log_iw(L"[LUA] call lua WinMgr.OnPacketRecv error: %hs\n", lua_tostring(L, -1));
+        if (LuaProtectedCall(L, 2, 0, 0) != 0) {
+            LuaLogError("call lua WinMgr.OnPacketRecv error", lua_tostring(L, -1));
         }
     }
     lua_settop(L, top);
@@ -2167,8 +2167,8 @@ static void LuaCallPacketSendEvent(const std::shared_ptr<LuaEventRegistration>& 
         lua_pushstring(L, packetHeader);
         lua_pushlstring(L, data ? data : "", dataLen);
         lua_pushinteger(L, len);
-        if (lua_pcall(L, 3, 0, 0) != 0) {
-            m_log_iw(L"[LUA] call lua WinMgr.OnPacketSend error: %hs\n", lua_tostring(L, -1));
+        if (LuaProtectedCall(L, 3, 0, 0) != 0) {
+            LuaLogError("call lua WinMgr.OnPacketSend error", lua_tostring(L, -1));
         }
     }
     lua_settop(L, top);
@@ -2188,15 +2188,15 @@ void LuaProcessWinMgrSessionActiveStateChange(session::ClientSession& session, b
         const auto event = options[i];
         if (!event || !event->active || event->owner != L || event->callbackRef == LUA_REF_NONE) continue;
         if (!lua_checkstack(L, 2)) {
-            m_log_iw(L"[LUA] WinMgr.OnSessionActiveStateChange stack unavailable\n");
+            LuaLogError("WinMgr.OnSessionActiveStateChange", "stack unavailable");
             continue;
         }
         const int top = lua_gettop(L);
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
         if (lua_isfunction(L, -1)) {
             lua_pushboolean(L, isActive);
-            if (lua_pcall(L, 1, 0, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnSessionActiveStateChange error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 1, 0, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnSessionActiveStateChange error", lua_tostring(L, -1));
             }
         }
         lua_settop(L, top);
@@ -2231,8 +2231,8 @@ void LuaProcessWinMgrSceneStateChanged(session::ClientSession& session, int scen
             lua_pushinteger(L, sceneType);
             lua_pushinteger(L, sceneState);
             Push(L, sessionId);
-            if (lua_pcall(L, 3, 0, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnSceneStateChanged error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 3, 0, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnSceneStateChanged error", lua_tostring(L, -1));
             }
         }
         lua_settop(L, top);
@@ -2259,8 +2259,8 @@ void LuaProcessWinMgrWindowFocusChanged(session::ClientSession& session, int foc
         if (lua_isfunction(L, -1)) {
             lua_pushinteger(L, focusWinId);
             lua_pushinteger(L, blurWinId);
-            if (lua_pcall(L, 2, 0, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnWindowFocusChanged error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 2, 0, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnWindowFocusChanged error", lua_tostring(L, -1));
             }
         }
         lua_settop(L, top);
@@ -2283,8 +2283,8 @@ void LuaProcessWinMgrWindowOpen(session::ClientSession& session, int winId) {
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
         if (lua_isfunction(L, -1)) {
             lua_pushinteger(L, winId);
-            if (lua_pcall(L, 1, 0, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnWindowOpen error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 1, 0, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnWindowOpen error", lua_tostring(L, -1));
             }
         }
         lua_settop(L, top);
@@ -2310,8 +2310,8 @@ void LuaProcessWinMgrWindowClose(session::ClientSession& session, int winId) {
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
         if (lua_isfunction(L, -1)) {
             lua_pushinteger(L, winId);
-            if (lua_pcall(L, 1, 0, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnWindowClose error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 1, 0, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnWindowClose error", lua_tostring(L, -1));
             }
         }
         lua_settop(L, top);
@@ -2338,8 +2338,8 @@ int LuaProcessWinMgrChatMessage(session::ClientSession& session, std::wstring_vi
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
         if (lua_isfunction(L, -1)) {
             lua_pushstring(L, text::ToGbk(message).c_str());
-            if (lua_pcall(L, 1, 1, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnChatMessage error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 1, 1, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnChatMessage error", lua_tostring(L, -1));
             } else if (!lua_isnil(L, -1)) {
                 handled = static_cast<int>(lua_tointeger(L, -1));
             }
@@ -2476,8 +2476,8 @@ void LuaProcessWinMgrKeyPress(session::ClientSession& session) {
         lua_State* L = event->owner;
         int top = lua_gettop(L);
         lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
-        if (lua_isfunction(L, -1) && lua_pcall(L, 0, 0, 0) != 0) {
-            m_log_iw(L"[LUA] call lua WinMgr.OnKeyPress error: %hs\n", lua_tostring(L, -1));
+        if (lua_isfunction(L, -1) && LuaProtectedCall(L, 0, 0, 0) != 0) {
+            LuaLogError("call lua WinMgr.OnKeyPress error", lua_tostring(L, -1));
         }
         lua_settop(L, top);
     }
@@ -2527,8 +2527,8 @@ static bool LuaProcessWinMgrMouseWheel(session::ClientSession& session, const Lu
             lua_pushinteger(L, wheel.x);
             lua_pushinteger(L, wheel.y);
             lua_pushinteger(L, wheel.delta);
-            if (lua_pcall(L, 3, 1, 0) != 0) {
-                m_log_iw(L"[LUA] call lua WinMgr.OnMouseWheel error: %hs\n", lua_tostring(L, -1));
+            if (LuaProtectedCall(L, 3, 1, 0) != 0) {
+                LuaLogError("call lua WinMgr.OnMouseWheel error", lua_tostring(L, -1));
             } else {
                 handled = lua_isboolean(L, -1) && lua_toboolean(L, -1);
             }
@@ -2582,8 +2582,8 @@ LuaFunction(WinMgr_playSe) {
     if (seNo < 0 || seNo > 500) {
         return luaL_argerror(L, 1, "seNo must be in range 0..500");
     }
-    int panX = static_cast<int>(luaL_optinteger(L, 2, 320));
-    int result = audio::PlaySe_52C450(GetLuaConnection(L).Owner(), seNo, panX);
+    // panX 只做兼容: 缺省/nil/false/字符串/任意数值一律忽略, 统一按默认立体声定位播放。
+    const int result = audio::PlaySe_52C450(GetLuaConnection(L).Owner(), seNo, 320);
     lua_pushinteger(L, result);
     return 1;
 }

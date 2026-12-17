@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 #include <array>
+#include <cstdio>
 #include <concepts>
 #include <exception>
 #include <string>
@@ -22,6 +23,12 @@ void RegisterLuaData(lua_State* state);
 void PushPlayer(lua_State* state);
 void PushBattleEntry(lua_State* state, int slot);
 
+// 错误日志：Release 也输出到控制台。Lua错误文本本身是GBK字节，按字节原样打印。
+inline void LuaLogError(const char* stage, const char* detail) {
+    std::printf("[LUA] %s: %s\n", stage ? stage : "error", detail ? detail : "(nil)");
+    std::fflush(stdout);
+}
+
 // C++文本/分配异常在C API边界转换；离开catch后再触发Lua错误跳转。
 template<lua_CFunction Function> int SafeLuaCall(lua_State* L) {
     // lua_close中的脚本终结器不能重新创建已释放的窗口/事件或访问旧句柄。
@@ -31,6 +38,42 @@ template<lua_CFunction Function> int SafeLuaCall(lua_State* L) {
     }
     catch (const std::exception& error) { lua_pushstring(L, error.what()); }
     return lua_error(L);
+}
+
+// 统一错误输出：pcall 前挂一层处理，日志里带 文件:行 和 stack traceback。
+inline int LuaTracebackHandler(lua_State* L) {
+    const char* message = lua_tostring(L, 1);
+    if (message == nullptr) {
+        if (luaL_callmeta(L, 1, "__tostring") != 0 && lua_type(L, -1) == LUA_TSTRING) {
+            message = lua_tostring(L, -1);
+        } else {
+            message = "(error object is not a string)";
+        }
+    }
+    lua_getglobal(L, "debug");
+    if (lua_istable(L, -1)) {
+        lua_getfield(L, -1, "traceback");
+        if (lua_isfunction(L, -1)) {
+            lua_pushstring(L, message);
+            lua_pushinteger(L, 2);
+            lua_call(L, 2, 1);
+            return 1;
+        }
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+    lua_pushstring(L, message);
+    return 1;
+}
+
+// 与 lua_pcall 等价，只是多挂一层带 traceback 的错误处理函数。
+inline int LuaProtectedCall(lua_State* L, int nargs, int nresults, int /*errfunc*/ = 0) {
+    const int base = lua_gettop(L) - nargs;
+    lua_pushcfunction(L, LuaTracebackHandler);
+    lua_insert(L, base);
+    const int result = lua_pcall(L, nargs, nresults, base);
+    lua_remove(L, base);
+    return result;
 }
 
 // Lua字符串沿既有GBK脚本/协议合同；只在宽文本边界转换。
