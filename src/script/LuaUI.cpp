@@ -92,6 +92,7 @@ struct WinMgrKeyPressOption {
 struct WinMgrPacketRecvOption {
     std::string header;
     std::shared_ptr<LuaEventRegistration> event;
+    bool wantArgs = true; // false：回调不需要封包体，跳过参数表构造（高频包用）。
 };
 
 struct WinMgrPacketSendOption {
@@ -2132,7 +2133,7 @@ LuaFunction(WinMgr_focus) {
 }
 
 
-static void LuaCallPacketRecvEvent(const std::shared_ptr<LuaEventRegistration>& event, const char* packetHeader, char** params) {
+static void LuaCallPacketRecvEvent(const std::shared_ptr<LuaEventRegistration>& event, const char* packetHeader, char** params, const bool wantArgs) {
     if (!event || !event->active || event->callbackRef == LUA_REF_NONE) {
         return;
     }
@@ -2141,12 +2142,17 @@ static void LuaCallPacketRecvEvent(const std::shared_ptr<LuaEventRegistration>& 
     lua_rawgeti(L, LUA_REGISTRYINDEX, event->callbackRef);
     if (lua_isfunction(L, -1)) {
         lua_pushstring(L, packetHeader);
-        lua_newtable(L);
-        if (params) {
-            for (int i = 1; params[i]; ++i) {
-                lua_pushstring(L, params[i]);
-                lua_rawseti(L, -2, i);
+        if (wantArgs) {
+            lua_newtable(L);
+            if (params) {
+                for (int i = 1; params[i]; ++i) {
+                    lua_pushstring(L, params[i]);
+                    lua_rawseti(L, -2, i);
+                }
             }
+        } else {
+            // 无参回调：第二参数固定 nil，省掉整张参数表与逐段字符串。
+            lua_pushnil(L);
         }
         if (lua_pcall(L, 2, 0, 0) != 0) {
             m_log_iw(L"[LUA] call lua WinMgr.OnPacketRecv error: %hs\n", lua_tostring(L, -1));
@@ -2405,8 +2411,16 @@ LuaFunction(WinMgr_onChatMessage) {
 LuaFunction(WinMgr_onPacketRecv) {
     std::string header = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    bool wantArgs = true;
+    if (lua_istable(L, 3)) {
+        lua_getfield(L, 3, "args");
+        if (!lua_isnil(L, -1)) wantArgs = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+    } else if (lua_isboolean(L, 3)) {
+        wantArgs = lua_toboolean(L, 3) != 0;
+    }
     auto event = LuaRefEvent(L, 2);
-    PacketEventsFor(L).packetRecvOptions.push_back({header, event});
+    PacketEventsFor(L).packetRecvOptions.push_back({header, event, wantArgs});
     PushEventHandle(L, event);
     return 1;
 }
@@ -2749,20 +2763,31 @@ void RegisterLuaUI(lua_State* L)
 void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* header, char** arguments)
 {
     const auto connection = networkConnection.Id();
-    // 先快照注册集合和参数，允许回调注册/注销或重入网络发送。
     const auto& state = networkConnection.Owner().Lua().packetEvents;
-    const auto options = state ? state->packetRecvOptions : std::vector<WinMgrPacketRecvOption>{};
+    if (!state || state->packetRecvOptions.empty()) return;
+    // 先按头过滤：没注册的包（如高频 aPc/aPe）直接返回，不复制注册项、不构造参数。
+    const std::string_view packetHeader(header != nullptr ? header : "");
+    std::vector<WinMgrPacketRecvOption> matched;
+    for (const auto& option : state->packetRecvOptions) {
+        if (std::string_view(option.header) == packetHeader) matched.push_back(option);
+    }
+    if (matched.empty()) return;
+    // 单个回调是常见路径：直接复用收包缓冲里的参数指针，零拷贝。
+    if (matched.size() == 1) {
+        if (connection != networkConnection.Id() || !networkConnection.Active()) return;
+        LuaCallPacketRecvEvent(matched.front().event, header, arguments, matched.front().wantArgs);
+        return;
+    }
+    // 多个回调：任一回调发包会覆写共享缓冲，先快照参数再逐个派发。
     std::vector<std::string> values;
     for (int i = 0; arguments && arguments[i]; ++i) values.emplace_back(arguments[i]);
     std::vector<char*> pointers;
+    pointers.reserve(values.size() + 1);
     for (auto& value : values) pointers.push_back(value.data());
     pointers.push_back(nullptr);
-    const std::string packetHeader(header);
-    for (const auto& option : options) {
+    for (const auto& option : matched) {
         if (connection != networkConnection.Id() || !networkConnection.Active()) break;
-        if (option.header == packetHeader) {
-            LuaCallPacketRecvEvent(option.event, packetHeader.c_str(), pointers.data());
-        }
+        LuaCallPacketRecvEvent(option.event, header, pointers.data(), option.wantArgs);
     }
 }
 void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_view packet)

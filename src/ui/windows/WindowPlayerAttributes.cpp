@@ -287,8 +287,9 @@ static std::int32_t WindowPlayerAttributes_HandleButtons(WindowInstance& callbac
             } else {
                 graphic->imageNo = 0x3B53B;
             }
-            if ((state & MouseFlag_LDownEvent) != 0) {
-                if (values[index - 29] < limit) {
+            // 按住连发：还有点且未到单属性上限才发请求；每次加点都播音效。
+            if ((state & (MouseFlag_LDownEvent | MouseFlag_LRepeatDown)) != 0) {
+                if (values[5] > 0 && values[index - 29] < limit) {
                     static_cast<void>(callbackWindow.ownerSession->Connection().IncreasePlayerAttributeRequest(index - 29));
                     static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 78, 320));
                 }

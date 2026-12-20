@@ -76,9 +76,14 @@ struct PngCacheEntry {
     std::uint64_t lastAccess = 0;
 };
 
+// 读不到文件的负缓存时长（毫秒）：期间同一路径不再重复打开，文件补上后最多延迟该时间恢复。
+constexpr std::uint64_t kPngMissingCacheMs = 1000;
+
 struct PngRuntime {
     std::list<PngCacheEntry> entries; // 首项最近使用，尾项首先淘汰。
     std::unordered_map<std::wstring, std::list<PngCacheEntry>::iterator> index;
+    // 读不到文件的负缓存：键 → 最近一次失败时刻，避免文件缺失时每帧重复尝试打开。
+    std::unordered_map<std::wstring, std::uint64_t> missing;
     std::array<PngImageBatch, MAX_QUEUE_SIZE> batches;
     std::uint32_t frame = 0;
     std::uint64_t lastClean = 0;
@@ -369,49 +374,64 @@ std::int32_t DrawPngImage(
         }
         runtime.frame = platform::gFrameCount;
     }
+    const std::uint64_t now = platform::ReadTickCount64();
+    // 文件缺失的负缓存：一个周期内不再查盘、不绘制。
+    const auto missingEntry = runtime.missing.find(key);
+    if (missingEntry != runtime.missing.end()
+        && now - missingEntry->second < kPngMissingCacheMs) {
+        return -1;
+    }
     auto found = runtime.index.find(key);
     if (found == runtime.index.end()) {
+        const auto markMissing = [&runtime, &key, now]() -> std::int32_t {
+            if (runtime.missing.size() > 128) {
+                runtime.missing.clear();
+            }
+            runtime.missing[key] = now;
+            return -1;
+        };
         std::FILE* file = nullptr;
         if (::_wfopen_s(&file, path, L"rb") != 0 || file == nullptr) {
-            return -1;
+            return markMissing();
         }
         if (::_fseeki64(file, 0, SEEK_END) != 0) {
             std::fclose(file);
-            return -1;
+            return markMissing();
         }
         const std::int64_t fileSize = ::_ftelli64(file);
         if (fileSize <= 0) {
             std::fclose(file);
-            return -1;
+            return markMissing();
         }
         std::rewind(file);
         std::vector<std::uint8_t> data(static_cast<std::size_t>(fileSize));
         const std::size_t readSize = std::fread(data.data(), 1, data.size(), file);
         std::fclose(file);
         if (readSize != data.size()) {
-            return -1;
+            return markMissing();
         }
         if (sourceRectangle == nullptr && !ReadPngImageSize(data, loadWidth, loadHeight)) {
-            return -1;
+            return markMissing();
         }
         if (loadWidth <= 0 || loadHeight <= 0 || loadWidth > 0x7FFF || loadHeight > 0x7FFF) {
-            return -1;
+            return markMissing();
         }
         std::vector<std::uint32_t> pixels(
             static_cast<std::size_t>(loadWidth) * static_cast<std::size_t>(loadHeight));
         if (ReadPngRectangle(data, sourceX, sourceY, loadWidth, loadHeight, pixels) != pixels.size() * 4) {
-            return -1;
+            return markMissing();
         }
         TextureSurface* const surface = CreatePlainTextureSurface_44C8B0(
             static_cast<std::int16_t>(loadWidth), static_cast<std::int16_t>(loadHeight), 0, 0x4000);
         if (surface == nullptr) {
-            return -1;
+            return markMissing();
         }
         SDL_Surface* const output = GetTextureSdlSurface(surface);
         for (std::int32_t row = 0; row < loadHeight; ++row) {
             std::memcpy(static_cast<std::uint8_t*>(output->pixels) + row * output->pitch,
                 pixels.data() + row * loadWidth, static_cast<std::size_t>(loadWidth) * 4);
         }
+        runtime.missing.erase(key);
         runtime.entries.emplace_front();
         auto entry = runtime.entries.begin();
         entry->key = key;

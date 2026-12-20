@@ -452,13 +452,17 @@ static std::int32_t WindowPetAttributes_HandleButtons(WindowInstance& callbackWi
         } else {
             setImage(0x3B53B);
         }
-        if ((state & MouseFlag_LDownEvent) != 0) {
+        // 按住连发：宠物还有点数才发请求；每次加点都播音效。
+        if ((state & (MouseFlag_LDownEvent | MouseFlag_LRepeatDown)) != 0) {
             const std::int32_t attribute = index - 9;
             const std::int32_t position = business.selectedPetCC3E5C;
-            const auto networkSession = callbackWindow.ownerSession->Connection().CaptureSession();
             const std::int16_t pet = petIndex(position);
-            static_cast<void>(callbackWindow.ownerSession->Connection().IncreasePetAttributeRequest(pet, attribute));
-            static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 78, 320));
+            const bool canAllocate = pet >= 0
+                && (*callbackWindow.ownerSession->WorldScene().petRecords)[pet].lvFlag6C > 0;
+            if (canAllocate) {
+                static_cast<void>(callbackWindow.ownerSession->Connection().IncreasePetAttributeRequest(pet, attribute));
+                static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 78, 320));
+            }
             consumed = 1;
         }
         return consumed;
