@@ -150,8 +150,16 @@ static std::int32_t FishingBait_Start(WindowInstance& window, const ElementId id
     auto& ui = session.UiFrame().native;
     auto& bait = ui.fishingBait;
     if (auto* button = window.FindElementById(id)) {
+        const bool hovered = (events & MouseFlag_Hover) != 0;
         button->data.graphic->imageNo = bait.selected < 0 ? 23364
-            : (events & MouseFlag_LHoldPhysical) != 0 ? 23365 : 23363;
+            : hovered && (events & MouseFlag_LHoldPhysical) != 0 ? 23365 : 23363;
+        if (bait.selected >= 0 && hovered) {
+            // cg2g 50777F、5046E4：启用时向外扩两像素，按下时也保留边框。
+            const auto x = window.x + button->x;
+            const auto y = window.y + button->y;
+            render::DrawGraphicHover(x - 2, y - 2, x + button->width + 2, y + button->height + 2,
+                223, session.UiFrame().hoverFramePaletteIndex, 0);
+        }
     }
     if ((events & MouseFlag_LDownEvent) == 0) return 0;
     if (bait.selected < 0 || ui.operations.gatherOpening != nullptr) {
