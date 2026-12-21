@@ -277,8 +277,14 @@ const std::array<const wchar_t*, 20> gTribeNames57CB54 {{ // 原全局：0x0057C
     L"邪魔系",
     L"神族",
     L"精灵族",
-    kTribeUnopened585C50, kTribeUnopened585C50, kTribeUnopened585C50, kTribeUnopened585C50,
-    kTribeUnopened585C50, kTribeUnopened585C50, kTribeUnopened585C50, kTribeUnopened585C50,
+    L"古龙族",
+    L"幽灵系",
+    L"精怪族",
+    L"深海系",
+    L"羽族",
+    L"远古族",
+    L"洪荒族",
+    kTribeUnopened585C50,
 }};
 
 static const std::array<std::int32_t, 8> gSelectorOwnX54F584 {100, 36, 36, 165, 165, 36, 165, 165}; // 原全局：0x0054F584。

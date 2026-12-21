@@ -706,11 +706,9 @@ void ScanBattleMParticipants_439B30(
     case BattleMHeader_SKL: { // SKL
         const std::int32_t technique = TakeBattleMPreviewInteger_439600(battle);
         skip(1);
-        std::int32_t skill = TakeBattleMPreviewInteger_439600(battle);
+        const std::int32_t rawSkill = TakeBattleMPreviewInteger_439600(battle);
         skip(2);
-        if (technique < 205000) {
-            skill = technique / 100;
-        }
+        const std::int32_t skill = ResolveBattleMessageSkill(technique, rawSkill);
         const BattlePreviewSkillLayout layout = GetBattlePreviewSkillLayout(skill);
         bool followRide = false;
         switch (layout) {

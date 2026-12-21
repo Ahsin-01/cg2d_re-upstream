@@ -311,6 +311,8 @@ static std::int32_t ReadBattleMSkillHeader(
     CaptureBattleSkillMeta(*scene->ownerSession, initialTechnique, scene->ownerSession->WorldScene().battle.mSkill);
     scene->ownerSession->WorldScene().battle.mSkillLevel = TakeBattleMInteger_438F70(scene);
     std::int32_t requestedLevel = TakeBattleMInteger_438F70(scene);
+    const std::int32_t skill = ResolveBattleMessageSkill(initialTechnique, scene->ownerSession->WorldScene().battle.mSkill);
+    scene->ownerSession->WorldScene().battle.mSkill = skill;
     if (scene->ownerSession->WorldScene().battle.mTechnique >= 205000) {
         const std::int32_t remainder = scene->ownerSession->WorldScene().battle.mSkillLevel % 30;
         const bool belowOne = remainder < 1;
@@ -328,9 +330,7 @@ static std::int32_t ReadBattleMSkillHeader(
         scene->ownerSession->WorldScene().battle.mSkillLevelIndex = requestedLevel - 1;
         return scene->ownerSession->WorldScene().battle.mSkill;
     }
-    const std::int32_t skill = initialTechnique / 100;
     std::int32_t technique = initialTechnique % 100;
-    scene->ownerSession->WorldScene().battle.mSkill = skill;
     const bool reduceByFifty = technique >= 50;
     scene->ownerSession->WorldScene().battle.mTechnique = technique;
     scene->ownerSession->WorldScene().battle.mSkillLevelIndex = technique;

@@ -717,6 +717,21 @@ enum BattleSkillDispatchId : std::int32_t {
     BattleSkill_BlastWave = 2005, // 追月／鸿雁追月；TECH_BlastWave。
 };
 
+// cg2g 43A4E0、42B187：预读和执行必须按同一技能布局消费后续字段。
+inline constexpr std::int32_t ResolveBattleMessageSkill(
+    const std::int32_t technique, const std::int32_t skill)
+{
+    if (technique < 205000) {
+        return technique / 100;
+    }
+    switch (skill) {
+    case 4004: return BattleSkill_Wattack;
+    case 4005: return BattleSkill_DelayAttack257;
+    case 4006: return BattleSkill_FirstAttack;
+    default: return skill;
+    }
+}
+
 // BSI01未命名项仍保留原数字：不能仅凭共享处理入口或图像推导同一业务。
 // YMN16已补证72、81～88、93、106、107、2002、2005；108～111、113、117仍缺本编号域名称证据。
 // 2050～2052、2058～2067、2089～2095、3002～3016：仅确认独立技能／图号，未提供业务名。
