@@ -901,8 +901,8 @@ struct BattleActorPayload {
     std::int32_t baseImage13AC; // 原成员偏移：+0x13AC。 413550保存原图号，413750/413980恢复，独立于13E4。
     std::int32_t appearanceOverrideActive13B0; // 原成员偏移：+0x13B0。 413550写0/1，413750/413980恢复后清零，4131B0消费。
     YobiAction* gear13B4; // 原成员偏移：+0x13B4。 422C20主附件，非拥有引用。
-    std::array<YobiAction*, 2> auxiliaryGear13B8; // 原成员偏移：+0x13B8。 原13B8/13BC，422C90的0/1槽。
-    std::array<std::int32_t, 2> auxiliaryGearTypes13C0; // 原成员偏移：+0x13C0。 原13C0/13C4，清附件不清类型。
+    std::array<YobiAction*, 4> auxiliaryGear13B8; // cg2g 13B8..13C4，每路依次为主图、相邻图。
+    std::array<std::int32_t, 2> auxiliaryGearTypes13C0; // cg2d +13C0/+13C4，cg2g +13C8/+13CC，清附件不清类型。
     YobiAction* rider13C8; // 原成员偏移：+0x13C8。 4222B0保存4221F0创建的非拥有引用，移除时MarkDeath再清槽。
     std::int32_t currentDebuffState_13CC; // 原成员偏移：+0x13CC。 41F660分配前写2，失败不回滚。
     std::int32_t currentDebuffType_13D0; // 原成员偏移：+0x13D0。 41F660六图号对应类型1至6。
