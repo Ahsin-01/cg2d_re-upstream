@@ -417,6 +417,7 @@ void WindowRuntime_DecrementGatherOperationCount(session::ClientSession& session
 void WindowRuntime_IncrementGatherOperationCount(session::ClientSession& session); // 仅递增既有D67AFC低U8。
 // 原函数：0x004854A0。
 cg::yobi::YobiAction* WindowGather_Open(session::ClientSession& session, std::int32_t skill, std::int32_t level); // 低U8请求状态及窗口12创建。
+void WindowFishingBait_Open(session::ClientSession& session, std::int32_t skill, std::int32_t level);
 // 原函数：0x0047D2E0。
 WindowAnimationData* WindowCraft_AnimatePreviewPositions(
     WindowInstance* unusedWindow, std::int32_t anchor,

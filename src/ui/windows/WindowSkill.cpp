@@ -2442,6 +2442,12 @@ static std::int32_t WindowSkill_SelectSkillType(WindowInstance& callbackWindow, 
                         fail();
                         return;
                     }
+                    if (record->skillId == 254) {
+                        if (operations.gatherOpening == nullptr) {
+                            WindowFishingBait_Open(session, skillState.index, technique);
+                        }
+                        return;
+                    }
                     if (WindowRuntime_States(session)[WindowId_Gather].window != nullptr) {
                         const std::int32_t current = std::bit_cast<std::int8_t>(session.UiFrame().native.gather.skillIndex);
                         const std::int32_t skill = skillState.index;

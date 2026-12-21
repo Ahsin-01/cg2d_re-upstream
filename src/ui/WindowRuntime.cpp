@@ -455,6 +455,7 @@ static constexpr std::array<std::int8_t, kWindowCount> kWindowCategories {
     1, 1, 2, 4, 2, 2, 2, 1, 2, 0, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 2, 2, 2, 2, 4, // 大地图与小地图同为4类，入口关闭其它非默认窗口。
     1, // 72：宠物装备与其它宠物详情页同类。
+    1, // 73：钓鱼选饵。
 };
 
 static constexpr std::array<std::int32_t, 52> kNumberDigitImages54F0D8 { // 原常量参考：0x0054F0D8。
@@ -564,6 +565,7 @@ static std::array<WindowDragPrototype*, kWindowCount> gWindowDragPrototypes57C24
     &gDragPrototypes[33], // 70
     &gDragPrototypes[41], // 71：标题及地图拖动由大地图元素回调区分。
     &gDragPrototypes[8], // 72：沿用宠物详情页的标题拖动区域。
+    &gDragPrototypes[3], // 73：沿用采集窗标题拖动区域。
 };
 
 // PSF01：记录不持有窗口，回调退出后按ID/代次复查；离开当前窗口调度即失效。
