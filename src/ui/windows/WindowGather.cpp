@@ -266,7 +266,10 @@ static std::int32_t FishingBait_Update(WindowInstance& window, const std::int32_
 {
     auto& session = *window.ownerSession;
     FishingBait_UpdatePreview(window, value == -1);
-    if (value != -1 && WindowProfile_CheckDistance(session, 1, 1) != 0) {
+    if (value == -1) {
+        // cg2g 500814：由技能转入选饵时保留当前操作，避免技能窗释放时提前退出。
+        WindowRuntime_IncrementOperationCount(session);
+    } else if (WindowProfile_CheckDistance(session, 1, 1) != 0) {
         window.state |= 0x8000u;
         audio::PlaySe_52C450(session, 57, 320);
     }
@@ -276,6 +279,7 @@ static std::int32_t FishingBait_Update(WindowInstance& window, const std::int32_
 static void FishingBait_Release(WindowInstance& window)
 {
     window.ownerSession->UiFrame().native.fishingBait = {};
+    WindowRuntime_DecrementOperationCount(*window.ownerSession);
 }
 
 static WindowGraphicData gFishingBackground {23354, 0, 0, 0, 0, 0xFFFFFFFFu};
@@ -291,7 +295,7 @@ WindowPrototype gWindowPrototypeFishingBait {0, 4, 368, 0, 272, 440, 0x80010101u
     static_cast<std::int32_t>(std::size(gFishingElements)), gFishingElements,
     &FishingBait_Update, &FishingBait_Draw, &FishingBait_Release};
 
-void WindowFishingBait_Open(session::ClientSession& session, const std::int32_t skill, const std::int32_t level)
+bool WindowFishingBait_Open(session::ClientSession& session, const std::int32_t skill, const std::int32_t level)
 {
     if (auto* window = WindowRuntime_Open(session, WindowId_FishingBait)) {
         window->state &= ~0x8000u;
@@ -299,7 +303,9 @@ void WindowFishingBait_Open(session::ClientSession& session, const std::int32_t 
         const auto x = static_cast<std::int32_t>(session.WorldScene().map.crypt->playerX);
         const auto y = static_cast<std::int32_t>(session.WorldScene().map.crypt->playerY);
         WindowProfile_SaveOrigin(session, x, y);
+        return true;
     }
+    return false;
 }
 
 static bool WindowGather_BaitConsumed(session::ClientSession& session)

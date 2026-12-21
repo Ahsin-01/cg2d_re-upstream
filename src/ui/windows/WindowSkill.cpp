@@ -2443,8 +2443,10 @@ static std::int32_t WindowSkill_SelectSkillType(WindowInstance& callbackWindow, 
                         return;
                     }
                     if (record->skillId == 254) {
-                        if (operations.gatherOpening == nullptr) {
-                            WindowFishingBait_Open(session, skillState.index, technique);
+                        // cg2g 500A26：选饵接手当前技能后关闭技术选择页。
+                        if (operations.gatherOpening == nullptr
+                            && WindowFishingBait_Open(session, skillState.index, technique)) {
+                            currentWindow->state |= 0x8000u;
                         }
                         return;
                     }
