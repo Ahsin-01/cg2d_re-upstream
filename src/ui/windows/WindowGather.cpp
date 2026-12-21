@@ -128,7 +128,8 @@ static std::int32_t FishingBait_Select(WindowInstance& window, ElementId, const 
     const auto& item = session.WorldScene().playerItems[hovered + 8];
     if (!item.used) return 0;
     session.UiFrame().hoverText = L"用这个道具作为饵。";
-    if ((events & MouseFlag_LDownEvent) != 0) {
+    // cg2g 507579 检查原鼠标边沿 0x10，转换到窗口事件后是左键双击。
+    if ((events & MouseFlag_LDblClickEvent) != 0) {
         bait.unidentified = item.hasDescription == 0;
         if (bait.unidentified) {
             audio::PlaySe_52C450(session, 55, 320);
@@ -207,14 +208,39 @@ static std::int32_t FishingBait_Draw(WindowInstance& window, std::int32_t)
     return 1;
 }
 
+// cg2g 4FBA10、4FBC50。选饵和采集进度窗的 104400、120100 分组宽度不同。
+static void FishingBait_UpdatePreview(WindowInstance& window, const bool opening)
+{
+    auto* const preview = window.FindElementById(5);
+    if (preview == nullptr) return;
+    auto* const action = preview->data.animation->action;
+    const auto image = window.ownerSession->WorldScene().player->imageNo;
+    const bool special = image >= 110350 && image <= 110373;
+    if (opening) {
+        cg::yobi::SetYobiActionField2B0(action, cg::yobi::CharacterAnimation_Stand);
+        cg::yobi::SetYobiActionField2B8(action, cg::yobi::YobiDirection_Down);
+        cg::yobi::SetYobiActionMixFlagsOverrideMask(action, special ? 4 : 0);
+        if (special) cg::yobi::SetYobiActionMixFlagsOverrideValue(action, 4);
+    }
+    for (std::size_t index = 0; index < 4; ++index) {
+        const auto& range = kCraftAlternateActionImages[index];
+        if (image < range[0] || image > range[1]) continue;
+        const auto relative = image - range[0];
+        const auto width = index == 3 ? 30 : 25;
+        const auto mapped = range[0] + relative / width * width + relative % width / 6 * 6 + 2;
+        cg::yobi::SetYobiActionField2A8(action, image == 100900 || image == 100901 ? image : mapped);
+        return;
+    }
+    if (opening) {
+        cg::yobi::SetYobiActionField2A8(action, special ? 110352 + (image - 110350) / 6 * 6 : image);
+    }
+}
+
 static std::int32_t FishingBait_Update(WindowInstance& window, const std::int32_t value)
 {
     auto& session = *window.ownerSession;
-    if (value == -1) {
-        if (auto* preview = window.FindElementById(5)) {
-            cg::yobi::SetYobiActionField2A8(preview->data.animation->action, session.WorldScene().player->imageNo);
-        }
-    } else if (WindowProfile_CheckDistance(session, 1, 1) != 0) {
+    FishingBait_UpdatePreview(window, value == -1);
+    if (value != -1 && WindowProfile_CheckDistance(session, 1, 1) != 0) {
         window.state |= 0x8000u;
         audio::PlaySe_52C450(session, 57, 320);
     }
