@@ -642,6 +642,10 @@ static void UpdateAndQueueMapActor_4417E0(YobiAction* const action)
         static_cast<std::int64_t>(screenX + 0.5));
     action->y = static_cast<std::int32_t>(
         static_cast<std::int64_t>(screenY + 0.5));
+    // cg2g 442127：只覆盖本体动作，随后仍按原分类或坐骑选择循环方式。
+    if (action->extraState290.sitOverride290 != 0) {
+        action->characterAction = CharacterAnimation_Sit;
+    }
     player = action->ownerSession->WorldScene().player->action;
     std::int32_t stopAtEnd;
     if (player != action && index != -1
