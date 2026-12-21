@@ -146,7 +146,7 @@ static std::int32_t FishingBait_Start(WindowInstance& window, const ElementId id
 {
     auto& session = *window.ownerSession;
     auto& ui = session.UiFrame().native;
-    const auto& bait = ui.fishingBait;
+    auto& bait = ui.fishingBait;
     if (auto* button = window.FindElementById(id)) {
         button->data.graphic->imageNo = bait.selected < 0 ? 23364
             : (events & MouseFlag_LHoldPhysical) != 0 ? 23365 : 23363;
@@ -157,7 +157,15 @@ static std::int32_t FishingBait_Start(WindowInstance& window, const ElementId id
         return 1;
     }
     const auto& item = session.WorldScene().playerItems[bait.selected + 8];
-    if (!item.used || !item.hasDescription || session.WorldScene().playerSkills.skills[bait.skill].skillId != 254) {
+    if (!item.used || !item.hasDescription) {
+        bait.unidentified = item.used != 0;
+        bait.selected = -1;
+        audio::PlaySe_52C450(session, 55, 320);
+        return 1;
+    }
+    const auto& skill = session.WorldScene().playerSkills.skills[bait.skill];
+    if (skill.skillId != 254 || skill.techniques3C[bait.level].value8C == 0) {
+        window.state |= 0x8000u;
         audio::PlaySe_52C450(session, 55, 320);
         return 1;
     }
@@ -423,6 +431,12 @@ static WindowAnimationData* WindowGather_InitializeAction(session::ClientSession
         if (auto* const indexedElement = window ? window->FindElementById(NativeElementKey(index)) : nullptr; indexedElement) indexedElement->visible = 0;
     }
     if (auto* const element9 = window ? window->FindElementById(WindowGatherElementId::Element9) : nullptr; element9) element9->visible = 1;
+    if (gather.kind == 4) {
+        if (auto* status = window->FindElementById(WindowGatherElementId::Element5)) {
+            status->data.text->text = L"钓鱼中‧‧‧";
+            status->visible = 1;
+        }
+    }
     if (auto* const element10 = window ? window->FindElementById(WindowGatherElementId::Element10) : nullptr; element10) element10->visible = 0;
     if (auto* const drawResultImageElement = window ? window->FindElementById(WindowGatherElementId::DrawResultImage) : nullptr; drawResultImageElement) drawResultImageElement->visible = 0;
     if (auto* const buttonContinueElement = window ? window->FindElementById(WindowGatherElementId::ButtonContinue) : nullptr; buttonContinueElement) buttonContinueElement->visible = 0;
@@ -572,7 +586,7 @@ WindowAnimationData* WindowGather_ReceiveResult(session::ClientSession& session,
     if (result == 0) {
         gather.experience = 0;
         // 原四个dword文字复制后清两槽，再复制末尾LF/NUL；string只保存逻辑文本。
-        gather.details += LR"(没看到任何东西。)" /* 原常量参考：0x005897DC。 */;
+        gather.details += gather.kind == 4 ? L"没钓到任何东西。" : L"没看到任何东西。";
         gather.levelUp = 0;
         gather.endurance = 0;
         // 原两段拼接并为完整UTF-16正文追加。
