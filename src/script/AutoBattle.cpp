@@ -1,5 +1,6 @@
 #include "cg/network/CgConnection.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/platform/LegacyCursor.hpp"
 #include "LuaUI.hpp"
 #include "cg/network/NetworkRuntime.hpp"
 #include "../world/BattleState.hpp"
@@ -514,9 +515,13 @@ struct AutoBattleWindow final : UIWindowInstanceEx {
     }
     int update(int stage, int) override {
         auto& panel = window.ownerSession->Lua().autoBattlePanel;
-        if (window.id == WIN_AUTOBATTLE && panel.clicked && (platform::ReadSessionMouseHeldButtons(*window.ownerSession) & CG_MBTN_LEFTDOWN)) {
-            window.x += window.ownerSession->UiFrame().mouse.state->mouseX - panel.lastX; window.y += window.ownerSession->UiFrame().mouse.state->mouseY - panel.lastY;
-            panel.lastX = static_cast<short>(static_cast<std::int32_t>(window.ownerSession->UiFrame().mouse.state->mouseX)); panel.lastY = static_cast<short>(static_cast<std::int32_t>(window.ownerSession->UiFrame().mouse.state->mouseY));
+        if (window.id == WIN_AUTOBATTLE && panel.clicked) {
+            if (!platform::IsPointerInGameClient()) {
+                panel.clicked = false;
+            } else if ((platform::ReadSessionMouseHeldButtons(*window.ownerSession) & CG_MBTN_LEFTDOWN)) {
+                window.x += window.ownerSession->UiFrame().mouse.state->mouseX - panel.lastX; window.y += window.ownerSession->UiFrame().mouse.state->mouseY - panel.lastY;
+                panel.lastX = static_cast<short>(static_cast<std::int32_t>(window.ownerSession->UiFrame().mouse.state->mouseX)); panel.lastY = static_cast<short>(static_cast<std::int32_t>(window.ownerSession->UiFrame().mouse.state->mouseY));
+            }
         }
         ui::detail::WindowRuntime_UpdateExtendedElements(window);
         return stage;

@@ -3935,7 +3935,8 @@ static std::int32_t WindowDrag_Update(WindowInstance& callbackWindow)
         const std::uint32_t state = window->state;
         if ((state & 2u) == 0) {
             if ((state & 0x800u) != 0) {
-                if ((static_cast<std::uint8_t>(platform::ReadSessionMouseHeldButtons(*callbackWindow.ownerSession)) & platform::LegacyMouseButton_Left) != 0) {
+                if ((static_cast<std::uint8_t>(platform::ReadSessionMouseHeldButtons(*callbackWindow.ownerSession)) & platform::LegacyMouseButton_Left) != 0
+                    && platform::IsPointerInGameClient()) {
                     std::int32_t* const x = &window->x;
                     const std::int32_t deltaX = (callbackWindow.ownerSession->UiFrame().mouse.state->mouseX - static_cast<std::int32_t>(window->dragMouseX1C));
                     *x += deltaX;

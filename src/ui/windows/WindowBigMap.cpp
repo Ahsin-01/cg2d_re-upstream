@@ -4,6 +4,7 @@
 #include "../../script/BigMapSurface.hpp"
 #include "../../script/LuaUI.hpp"
 #include "cg/platform/Startup.hpp"
+#include "cg/platform/LegacyCursor.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "../../world/WorldMapState.hpp"
 #include "cg/resource/GraphicInfo.hpp"
@@ -139,6 +140,7 @@ enum class WindowBigMapElementId : ElementId {
     CustomTextY,
     CustomTextSave,
     CustomTextCancel,
+    StopCopilot = 118,
 };
 
 
@@ -216,6 +218,7 @@ enum BigMapElement : int {
     CustomName, CustomX, CustomY, CustomSave, CustomCancel, CustomEditorPanel,
     CustomTextSource, CustomTextAdd, CustomTextEdit, CustomTextDelete, CustomTextReload,
     CustomTextTitle, CustomTextName, CustomTextX, CustomTextY, CustomTextSave, CustomTextCancel,
+    StopCopilotButton,
     ElementCount,
 };
 static_assert(NativeElementKey(CustomSource) == static_cast<ElementId>(WindowBigMapElementId::CustomSource));
@@ -226,7 +229,8 @@ static int WindowBigMap_Element(WindowInstance& callbackWindow, ElementId elemen
 static void WindowBigMap_Release(WindowInstance&);
 // 与其它原生窗口一致：具名载荷、固定坐标/尺寸/初始显隐及回调直接预定义。
 static WindowGraphicData gBigMapToggleGraphic{243033, 0, 0, 0, 0, 0xFFFFFFFFu};
-static WindowGraphicData gBigMapCloseGraphic{22509, 0, 0, 0, 0, 0xFFFFFFFFu};
+static WindowGraphicData gBigMapCloseGraphic{243057, 0, 0, 0, 0, 0xFFFFFFFFu};
+static WindowGraphicData gBigMapStopCopilotGraphic{641507, 0, 0, 0, 0, 0xFFFFFFFFu};
 static WindowGraphicData gBigMapWalkGraphic{WalkNormal, 0, 0, 0, 0, 0xFFFFFFFFu};
 static WindowGraphicData gBigMapCenterGraphic{CenterNormal, 0, 0, 0, 0, 0xFFFFFFFFu};
 static WindowGraphicData gBigMapListGraphic{CenterNormal, 0, 0, 0, 0, 0xFFFFFFFFu};
@@ -278,7 +282,7 @@ static WindowTextPrototype gBigMapCategoryTexts[7]{
 
 static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_Graphic, 11, 51, 20, 18, 1, {.graphic = &gBigMapToggleGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element1)}, // Toggle
-    {WindowElementType_Graphic, 610, 10, 20, 20, 1, {.graphic = &gBigMapCloseGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element2)}, // Close
+    {WindowElementType_Graphic, 581, 10, 52, 15, 1, {.graphic = &gBigMapCloseGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element2)}, // Close
     {WindowElementType_Graphic, 11, 73, 18, 18, 0, {.graphic = &gBigMapWalkGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element3)}, // Walk
     {WindowElementType_Graphic, 11, 73, 18, 18, 0, {.graphic = &gBigMapCenterGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element4)}, // Center
     {WindowElementType_Graphic, 92, 51, 18, 18, 1, {.graphic = &gBigMapListGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element5)}, // CoordinateList
@@ -307,16 +311,16 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_EventArea, 102, 243, 222, 20, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element28)}, // 坐标行8
     {WindowElementType_EventArea, 102, 263, 222, 20, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element29)}, // 坐标行9
     {WindowElementType_EventArea, 92, 73, 260, 250, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element30)}, // ListPanelArea
-    {WindowElementType_EventArea, 513, 10, 96, 17, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element31)}, // 当前坐标底色与遮挡
-    {WindowElementType_EventArea, 513, 26, 96, 17, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element32)}, // 目标坐标底色与遮挡
+    {WindowElementType_EventArea, 483, 10, 96, 17, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element31)}, // 当前坐标底色与遮挡
+    {WindowElementType_EventArea, 483, 26, 96, 17, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element32)}, // 目标坐标底色与遮挡
     {WindowElementType_EventArea, 6, 6, 602, 32, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element33)}, // TitleArea
     {WindowElementType_EventArea, 12, 12, 184, 38, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element34)}, // NameArea
     {WindowElementType_EventArea, 8, 440, 624, 32, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element35)}, // StatusArea
     {WindowElementType_EventArea, 36, 73, 224, 270, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element36)}, // OptionsArea
     {WindowElementType_EventArea, 8, 8, 624, 464, 1, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element37)}, // MapArea
     {WindowElementType_Text, 18, 20, 0, 0, 1, {.text = &gBigMapMapNameText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element38)}, // TextMapName
-    {WindowElementType_Text, 516, 12, 0, 0, 1, {.text = &gBigMapCoordinateText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element39)}, // TextCurrentCoordinate
-    {WindowElementType_Text, 516, 28, 0, 0, 0, {.text = &gBigMapCoordinateText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element40)}, // TextTargetCoordinate
+    {WindowElementType_Text, 486, 12, 0, 0, 1, {.text = &gBigMapCoordinateText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element39)}, // TextCurrentCoordinate
+    {WindowElementType_Text, 486, 28, 0, 0, 0, {.text = &gBigMapCoordinateText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element40)}, // TextTargetCoordinate
     {WindowElementType_Text, 34, 52, 0, 0, 1, {.text = &gBigMapOptionsText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element41)}, // TextToggle
     {WindowElementType_Text, 34, 76, 0, 0, 0, {.text = &gBigMapWalkText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element42)}, // TextWalk
     {WindowElementType_Text, 34, 76, 0, 0, 0, {.text = &gBigMapCenterText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element43)}, // TextCenter
@@ -395,6 +399,7 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_Text, 510, 147, 12, 16, 0, {.text = &gBigMapCustomTexts[8]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextY)},
     {WindowElementType_Text, 431, 187, 30, 16, 0, {.text = &gBigMapCustomTexts[9]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextSave)},
     {WindowElementType_Text, 507, 187, 30, 16, 0, {.text = &gBigMapCustomTexts[10]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextCancel)},
+    {WindowElementType_Graphic, 530, 440, 94, 21, 1, {.graphic = &gBigMapStopCopilotGraphic}, &WindowBigMap_Element, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::StopCopilot)},
 };
 static_assert(std::size(gBigMapElements) == ElementCount);
 
@@ -713,9 +718,6 @@ struct BigMapWindowState final {
     }
 
     void Layout() {
-        const int screenW = render::GetRendererLogicalWidth(), screenH = render::GetRendererLogicalHeight();
-        window.x = std::clamp(window.x, 0, std::max(0, screenW - window.width));
-        window.y = std::clamp(window.y, 0, std::max(0, screenH - window.height));
         auto* const viewportElement = window.FindElementById(NativeElementKey(MapArea));
         if (viewportElement) {
             const auto& viewport = (*viewportElement);
@@ -943,7 +945,7 @@ struct BigMapWindowState final {
             scrollingList = heldScroll;
             acceptsMouse = false; // 捕获帧由上面统一处理，防止其它子控件再次响应。
         } else if (movingWindow) {
-            if (available && held) {
+            if (available && held && platform::IsPointerInGameClient()) {
                 window.x = dragWindowX + mx - dragX;
                 window.y = dragWindowY + my - dragY;
                 Layout();
@@ -976,6 +978,27 @@ struct BigMapWindowState final {
         if (!elementPtr) { return 0; }
         auto& element = (*elementPtr);
         element.state = acceptsMouse ? static_cast<std::uint32_t>(events) : MouseFlag_None;
+        if (index == StopCopilotButton) {
+            const bool hover = (element.state & MouseFlag_Hover) != 0;
+            const bool pressed = hover && (element.state & MouseFlag_LHoldPhysical) != 0;
+            element.data.graphic->imageNo = pressed ? 641508 : hover ? 641509 : 641507;
+            if (hover) window.ownerSession->UiFrame().hoverText = L"停止寻路";
+            if ((element.state & MouseFlag_LDownEvent) != 0) {
+                static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, 51, 320));
+                auto& session = *window.ownerSession;
+                stopCopilot(session);
+                auto& movement = session.WorldScene().movement;
+                movement.pathCount = 0;
+                movement.pendingDirectionCount = 0;
+                movement.pathRebuildPending = 0;
+                movement.pendingEventActive = 0;
+                movement.continuousMovementActive = 0;
+                session.WorldScene().map.crypt->moveTargetX = static_cast<int>(session.WorldScene().map.crypt->playerX);
+                session.WorldScene().map.crypt->moveTargetY = static_cast<int>(session.WorldScene().map.crypt->playerY);
+                return 1;
+            }
+            return hover ? 1 : 0;
+        }
         if (index >= CustomSource) {
             if (index == CustomSource || (index == CustomTextSource && (element.state & MouseFlag_Hover))) {
                 if (auto* const source = window.FindElementById(NativeElementKey(CustomSource))) {
@@ -1022,7 +1045,7 @@ struct BigMapWindowState final {
                 imageNo = options ? (pressed ? 243031 : hover ? 243032 : 243030)
                     : (pressed ? 243034 : hover ? 243035 : 243033);
                 break;
-            case BigMapButton::Close: if (pressed) imageNo = 22510; break;
+            case BigMapButton::Close: imageNo = pressed ? 243058 : hover ? 243059 : 243057; break;
             case BigMapButton::Walk: imageNo = pressed ? WalkPressed : hover ? WalkHover : WalkNormal; break;
             case BigMapButton::Center: imageNo = pressed ? CenterPressed : hover ? CenterHover : CenterNormal; break;
             case BigMapButton::CoordinateList:

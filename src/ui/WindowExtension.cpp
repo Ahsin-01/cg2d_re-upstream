@@ -2,6 +2,7 @@
 #include "../script/LuaUI.hpp"
 #include "cg/script/LuaRuntime.hpp"
 #include "cg/session/ClientSession.hpp"
+#include "cg/platform/LegacyCursor.hpp"
 #include <utility>
 
 namespace cg::ui {
@@ -83,7 +84,8 @@ int WindowExtension::update(int, int hasFocused) {
     const int captured = WindowRuntime_ProcessElements(window);
     const bool acceptsInput = platform::IsSessionInputTarget(*window.ownerSession);
     if (acceptsInput && !(window.state & WIN_STATE_CLOSE) && (window.state & WIN_STATE_ACTIVE)
-        && dragMove == 1 && (platform::ReadSessionMouseHeldButtons(*window.ownerSession) & platform::LegacyMouseButton_Left) && !WindowRuntime_PointerDragBlocksMouse(window)) {
+        && dragMove == 1 && (platform::ReadSessionMouseHeldButtons(*window.ownerSession) & platform::LegacyMouseButton_Left)
+        && platform::IsPointerInGameClient() && !WindowRuntime_PointerDragBlocksMouse(window)) {
         if (dragMoving && dragOwner == window.id) {
             window.x += window.ownerSession->UiFrame().mouse.state->mouseX - dragMoveLastX; window.y += window.ownerSession->UiFrame().mouse.state->mouseY - dragMoveLastY;
             dragMoveLastX = window.ownerSession->UiFrame().mouse.state->mouseX; dragMoveLastY = window.ownerSession->UiFrame().mouse.state->mouseY;
