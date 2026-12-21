@@ -1,6 +1,7 @@
 #include "cg/session/ClientSession.hpp"
 #include "cg/network/CgConnection.hpp"
 #include "cg/ui/HitTest.hpp"
+#include "cg/render/Font.hpp"
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/scene/character_select/CharacterSelectScene.hpp"
 #include "../WindowRuntimeInternal.hpp"
@@ -178,6 +179,28 @@ static std::int32_t FishingBait_Start(WindowInstance& window, const ElementId id
     return 1;
 }
 
+// cg2g 50786E、4FC8B0：固定在物品格下方，右键只切换说明页。
+static void FishingBait_DrawItemDetails(WindowInstance& window, const world::PlayerItemRecord& item,
+    const std::int32_t page)
+{
+    const auto x = window.x;
+    const auto y = window.y + 244;
+    const bool useMemo = (item.flags & 0x100u) != 0;
+    const auto& title = useMemo ? item.memo : item.name;
+    const auto color = static_cast<std::int8_t>(useMemo ? 5 : (item.flags & 0x200u) >> 9);
+    const auto titleX = x + 136 - render::TextMeasure(title, 0) / 2;
+    render::DrawText_456780(titleX, y + 5, 4, 0, color, title, 0, 0);
+    for (std::int32_t line = 0; line < 8; ++line) {
+        const auto& text = item.description[page * 8 + line];
+        if (!text.empty()) {
+            WindowItem_SplitTooltipLines(*window.ownerSession, x + 10, y + 34 + line * 18,
+                4, 1, 0, text, 0, 0);
+        }
+    }
+    // 原生窗口图层 223 与第 4 文本层 226 之间。
+    render::DrawGraphic(x + 136, y + 92, 225, 22541, 0, nullptr);
+}
+
 static std::int32_t FishingBait_Draw(WindowInstance& window, std::int32_t)
 {
     auto& session = *window.ownerSession;
@@ -195,7 +218,6 @@ static std::int32_t FishingBait_Draw(WindowInstance& window, std::int32_t)
         }
         if (slot == bait.hovered) {
             render::DrawGraphicHover(x, y, x + 48, y + 48, 223, session.UiFrame().hoverFramePaletteIndex, 0);
-            if (item.used) WindowItem_DrawEquipmentTooltip(session, slot + 8, bait.page);
         }
         if (slot == bait.selected) {
             render::DrawGraphicHover(x + 2, y + 2, x + 46, y + 46, 223, 251, 0);
@@ -204,6 +226,10 @@ static std::int32_t FishingBait_Draw(WindowInstance& window, std::int32_t)
     const auto* message = bait.unidentified ? L"未鉴定过的道具无法作为饵。"
         : bait.selected < 0 ? L"请选择作为饵的道具。" : L"开始钓鱼。";
     render::DrawText_456780(window.x + 9, window.y + 255, 3, 0, 0, message, 0, 0);
+    if (bait.hovered >= 0) {
+        const auto& item = session.WorldScene().playerItems[bait.hovered + 8];
+        if (item.used) FishingBait_DrawItemDetails(window, item, bait.page);
+    }
     WindowRuntime_DrawCurrent(window);
     return 1;
 }
