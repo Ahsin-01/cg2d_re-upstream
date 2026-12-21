@@ -961,6 +961,8 @@ static void WindowSkill_ShowTechniques(session::ClientSession& session, WindowIn
     skillState.mode = 1;
     skillState.scroll = 0;
     if (pairIndex >= 0) {
+        // cg2g 5013C6：采集回包和材料查询共用选中行，技术页刷新时保留。
+        session.UiFrame().native.craft.lookupSkillPair = static_cast<std::uint8_t>(pairIndex);
         skillState.index = std::bit_cast<std::int16_t>(
             session.WorldScene().playerSkills.pairs[pairIndex].index);
     }

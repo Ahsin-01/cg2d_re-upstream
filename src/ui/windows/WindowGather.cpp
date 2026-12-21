@@ -53,10 +53,10 @@ static std::int32_t WindowGather_ButtonClose(WindowInstance& callbackWindow, Ele
 static std::int32_t WindowGather_DrawResultImage(WindowInstance& callbackWindow, ElementId elementId, std::int32_t unusedState); // 结果图及固定框，恒返0。
 
 // 原函数：0x00485AF0。
-static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& session, WindowInstance* window); // 窗口12完整结果展示及双计时槽发布。
+static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& session, WindowInstance* window, bool fishingFailure); // 窗口12完整结果展示及双计时槽发布。
 
 // 原函数：0x00486020。
-static WindowAnimationData* WindowGather_RefreshResult(session::ClientSession& session); // 仅更新已有窗口12，不自动创建。
+static WindowAnimationData* WindowGather_RefreshResult(session::ClientSession& session, bool fishingFailure); // 仅更新已有窗口12，不自动创建。
 
 // 原函数：0x00485690。
 static void WindowGather_Release(WindowInstance&);
@@ -532,7 +532,8 @@ static WindowAnimationData* WindowGather_InitializeAction(session::ClientSession
 }
 
 // 原函数：0x00485AF0。
-static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& session, WindowInstance* const window)
+static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& session, WindowInstance* const window,
+    const bool fishingFailure)
 {
     auto& skillOperation = session.UiFrame().native.skillOperation;
     auto& gather = session.UiFrame().native.gather;
@@ -556,7 +557,7 @@ static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& sess
         if (auto* const element62 = window ? window->FindElementById(WindowGatherElementId::Element6) : nullptr; element62) element62->data.text->text = L"　发现了。" /* 原常量参考：0x005869D4。 */;
         static_cast<void>(audio::PlaySe_52C450(session, 57, 320));
     } else {
-        if (auto* const element52 = window ? window->FindElementById(WindowGatherElementId::Element5) : nullptr; element52) element52->data.text->text = gather.kind == 4 ? L"没钓到任何东西。" : L"什么都没发现。";
+        if (auto* const element52 = window ? window->FindElementById(WindowGatherElementId::Element5) : nullptr; element52) element52->data.text->text = fishingFailure ? L"没钓到任何东西。" : L"什么都没发现。";
         if (auto* const element62 = window ? window->FindElementById(WindowGatherElementId::Element6) : nullptr; element62) element62->data.text->text = L"";
         static_cast<void>(audio::PlaySe_52C450(session, 58, 320));
         gather.resultImage = -1;
@@ -627,10 +628,10 @@ static WindowAnimationData* WindowGather_ShowResult(session::ClientSession& sess
 }
 
 // 原函数：0x00486020。
-static WindowAnimationData* WindowGather_RefreshResult(session::ClientSession& session)
+static WindowAnimationData* WindowGather_RefreshResult(session::ClientSession& session, const bool fishingFailure)
 {
     WindowInstance* const window = WindowRuntime_States(session)[WindowId_Gather].window;
-    return window != nullptr ? WindowGather_ShowResult(session, window) : nullptr;
+    return window != nullptr ? WindowGather_ShowResult(session, window, fishingFailure) : nullptr;
 }
 
 // 原函数：0x004ED6B0。
@@ -642,15 +643,18 @@ WindowAnimationData* WindowGather_ReceiveResult(session::ClientSession& session,
     gather.extra = 0;
     char buffer[768];
     if (result == 0) {
+        // cg2g 4EE830：回包时按所选行重查技能，列表可能已重新排序。
+        const auto row = std::bit_cast<std::int8_t>(session.UiFrame().native.craft.lookupSkillPair);
+        const auto& skills = session.WorldScene().playerSkills;
+        const auto index = std::bit_cast<std::int16_t>(skills.pairs[row].index);
+        const bool fishingFailure = skills.skills[index].skillId == 254;
         gather.experience = 0;
-        // 原四个dword文字复制后清两槽，再复制末尾LF/NUL；string只保存逻辑文本。
-        gather.details += gather.kind == 4 ? L"没钓到任何东西。" : L"没看到任何东西。";
+        gather.details += fishingFailure ? L"没钓到任何东西。\n" : L"没看到任何东西。\n";
         gather.levelUp = 0;
         gather.endurance = 0;
-        // 原两段拼接并为完整UTF-16正文追加。
         gather.dexterity = 0;
         gather.intelligence = 0;
-        return WindowGather_RefreshResult(session);
+        return WindowGather_RefreshResult(session, fishingFailure);
     }
     gather.experience = network::ParseDelimitedInteger_52CFA0(text, '|', 1);
     gather.value = network::ParseDelimitedInteger_52CFA0(text, '|', 2);
@@ -688,7 +692,7 @@ WindowAnimationData* WindowGather_ReceiveResult(session::ClientSession& session,
     if (gather.intelligence != 0 && lines < 8) {
         appendValue(kCraftIntelligence5897F0, gather.intelligence);
     }
-    return WindowGather_RefreshResult(session);
+    return WindowGather_RefreshResult(session, false);
 }
 
 // 原函数：0x00486040。
