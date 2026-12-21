@@ -642,7 +642,8 @@ static void UpdateAndQueueMapActor_4417E0(YobiAction* const action)
         static_cast<std::int64_t>(screenX + 0.5));
     action->y = static_cast<std::int32_t>(
         static_cast<std::int64_t>(screenY + 0.5));
-    // cg2g 442127：只覆盖本体动作，随后仍按原分类或坐骑选择循环方式。
+    // cg2g 442127 在投影后独立读 +290，只改本体动作。NI 动作 11 经 43F640 写 +2B0，
+    // 未见它设置 +290。此处保留原有的动作缓存和后续循环方式选择。
     if (action->extraState290.sitOverride290 != 0) {
         action->characterAction = CharacterAnimation_Sit;
     }
