@@ -1617,27 +1617,31 @@ void StepPartyMemberMovement_4428F0(YobiAction* const action)
     action->mapY1F0 = static_cast<std::int32_t>(mapY);
 }
 
-// WLR01：玩家519D50、单项删除4462E0与整表4464D0共用八槽/text清理；正确正文保持。
-void ClearMapActorAttachments(YobiAction* const action)
+void ClearMapActorAttachments(YobiAction* const action, const bool playerLeaving)
 {
     auto* const payload = action->payload.mapActor;
     if (payload == nullptr) {
         return;
     }
 
-    // 原清理不包含 +34/+38；只保存槽地址，每轮调用前才读取对象指针。
-    YobiAction** const slots[] {
-        &payload->overheadMarker04, &payload->transitionEffect08, &payload->statusIcon1AF4D_0C,
-        &payload->statusIcon1AF4E_10, &payload->attachedActor2C, &payload->statusIcon4C,
-        &payload->mainGear30, &payload->rideActor44,
-    };
-    for (YobiAction** const slot : slots) {
-        YobiAction* const child = *slot;
+    const auto clear = [](YobiAction*& child) {
         if (child != nullptr) {
             MarkDeath(child);
-            *slot = nullptr;
+            child = nullptr;
         }
+    };
+    clear(payload->overheadMarker04);
+    clear(payload->transitionEffect08);
+    clear(payload->statusIcon1AF4D_0C);
+    clear(payload->statusIcon1AF4E_10);
+    clear(payload->attachedActor2C);
+    clear(payload->statusIcon4C);
+    clear(payload->mainGear30);
+    // cg2g 51B391..51B3DC。446C70、446E60 从主装备直接转到坐骑。
+    if (playerLeaving) {
+        detail::ClearMapAuxiliaryGear(*payload);
     }
+    clear(payload->rideActor44);
     auto* const text = payload->text1C;
     if (text != nullptr) {
         delete text;
