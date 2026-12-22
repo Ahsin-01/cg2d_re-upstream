@@ -8,7 +8,11 @@
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/text/Encoding.hpp"
 
+#include <Windows.h>
 #include <imm.h>
+#include <msctf.h>
+#include <oleauto.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <array>
@@ -19,6 +23,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#pragma comment(lib, "oleaut32.lib")
 
 namespace cg::platform {
 
@@ -207,6 +213,67 @@ std::wstring_view QueryWindowImeDescription_4734F0(session::ClientSession& sessi
     std::array<BYTE, 256> keyboardState;
     static_cast<void>(GetKeyboardState(keyboardState.data()));
     return session.UiFrame().ime.description; // 原0x004590D0：借用同一描述，不更新或复制。
+}
+
+// 现代 TSF 输入法（如微软拼音）的 HKL 在 IMM32 下没有描述，改查当前激活的键盘 TSF 配置。
+// 结果按 1 秒节流缓存，避免每帧创建 COM 对象；失败返回空串由调用方继续兜底。
+std::wstring QueryActiveImeDescription_Tsf() noexcept
+{
+    static const bool comReady = [] {
+        const HRESULT apartment = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        return SUCCEEDED(apartment) || apartment == RPC_E_CHANGED_MODE;
+    }();
+    static std::wstring cached;
+    static std::uint64_t cachedTick = 0;
+    static bool queried = false;
+    const std::uint64_t now = ::GetTickCount64();
+    if (queried && now - cachedTick < 1000) {
+        return cached;
+    }
+    queried = true;
+    cachedTick = now;
+    cached.clear();
+    if (!comReady) {
+        return cached;
+    }
+
+    static constexpr GUID kClsidInputProcessorProfiles {
+        0x33c53a50, 0xf456, 0x4884, {0xb0, 0x49, 0x85, 0xfd, 0x64, 0x3e, 0xcf, 0xed}};
+    static constexpr GUID kIidInputProcessorProfileMgr {
+        0x71c6e74c, 0x0f28, 0x11d8, {0xa8, 0x2a, 0x00, 0x06, 0x5b, 0x84, 0x43, 0x5c}};
+    static constexpr GUID kIidInputProcessorProfiles {
+        0x1f02b6c5, 0x7842, 0x4ee6, {0x8a, 0x0b, 0x9a, 0x24, 0x18, 0x3a, 0x95, 0xca}};
+    static constexpr GUID kGuidTfCatTipKeyboard {
+        0x34745c63, 0xb2f0, 0x4784, {0x8b, 0x67, 0x5e, 0x12, 0xc8, 0x70, 0x1a, 0x31}};
+
+    Microsoft::WRL::ComPtr<ITfInputProcessorProfileMgr> manager;
+    if (FAILED(::CoCreateInstance(kClsidInputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER,
+            kIidInputProcessorProfileMgr, reinterpret_cast<void**>(manager.GetAddressOf())))) {
+        return cached;
+    }
+    TF_INPUTPROCESSORPROFILE profile {};
+    if (FAILED(manager->GetActiveProfile(kGuidTfCatTipKeyboard, &profile))
+        || profile.dwProfileType != TF_PROFILETYPE_INPUTPROCESSOR) {
+        return cached;
+    }
+    Microsoft::WRL::ComPtr<ITfInputProcessorProfiles> profiles;
+    if (FAILED(manager->QueryInterface(kIidInputProcessorProfiles,
+            reinterpret_cast<void**>(profiles.GetAddressOf())))) {
+        return cached;
+    }
+    BSTR description = nullptr;
+    if (FAILED(profiles->GetLanguageProfileDescription(
+            profile.clsid, profile.langid, profile.guidProfile, &description))
+        || description == nullptr) {
+        return cached;
+    }
+    cached.assign(description, ::SysStringLen(description));
+    ::SysFreeString(description);
+    // TSF 注册描述为英文品牌名，底栏槽宽仅约 10 个半角字符，显示常用中文短名。
+    if (cached == L"Microsoft Pinyin") {
+        cached = L"微软拼音";
+    }
+    return cached;
 }
 
 // 原 sub_459580@[0x459580,0x4596C8)。四个标志分支彼此独立，顺序与旧端一致。

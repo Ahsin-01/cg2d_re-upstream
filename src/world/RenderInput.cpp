@@ -23,15 +23,6 @@
 
 namespace cg::world::detail {
 
-static inline constexpr std::array<std::uint8_t, 12> kLowercaseDescription {{
-    0xAD, 0x5E, 0xBC, 0xC6, 0x2F, 0xA2,
-    0xE9, 0xA2, 0xEA, 0xA2, 0xEB, 0x00,
-}};
-static inline constexpr std::array<std::uint8_t, 12> kUppercaseDescription {{
-    0xAD, 0x5E, 0xBC, 0xC6, 0x2F, 0xA2,
-    0xCF, 0xA2, 0xD0, 0xA2, 0xD1, 0x00,
-}};
-
 static_assert(sizeof(DWORD) == sizeof(std::uint32_t));
 static_assert(offsetof(CANDIDATELIST, dwCount) == 0x08);
 static_assert(offsetof(CANDIDATELIST, dwSelection) == 0x0C);
@@ -128,18 +119,17 @@ void RenderInput_4590E0(session::ClientSession& session)
         initialCompositionUnit != 0 ? 1 : 0);
     const std::int32_t isIme = platform::IsImeKeyboardLayout_459090();
 
-    std::array<BYTE, 256> keyboardState;
-    static_cast<void>(GetKeyboardState(keyboardState.data()));
-
     const std::int32_t descriptionGate = session.UiFrame().inputAndHoverSuppressed;
-    const std::uint8_t capsState = keyboardState[VK_CAPITAL];
     input::InputContext* context = session.UiFrame().inputState.currentContext;
     if (descriptionGate == 0 && context != nullptr) {
         if (isIme != 0) {
             const HKL keyboardLayout = GetKeyboardLayout(0);
             std::array<wchar_t, 100> description{};
             static_cast<void>(ImmGetDescriptionW(keyboardLayout, description.data(), static_cast<UINT>(description.size())));
-            const std::wstring contents(description.data());
+            std::wstring contents(description.data());
+            if (contents.empty()) {
+                contents = platform::QueryActiveImeDescription_Tsf();
+            }
             std::size_t end = 0;
             const std::int32_t widthLimit = render::GetFontMetrics(1).sWidth * 10;
             while (end < contents.size()) {
@@ -151,24 +141,9 @@ void RenderInput_4590E0(session::ClientSession& session)
             }
             session.UiFrame().ime.description.assign(contents, 0, end);
         } else {
-            const auto& description = capsState != 0
-                ? kUppercaseDescription
-                : kLowercaseDescription;
-            session.UiFrame().ime.description = text::FromLegacyDisplayWide(std::string_view(
-                reinterpret_cast<const char*>(description.data()), description.size() - 1));
+            session.UiFrame().ime.description = L"ENGLISH";
         }
 
-        const std::int16_t descriptionY = session.UiFrame().ime.descriptionY;
-        const std::int16_t descriptionX = session.UiFrame().ime.descriptionX;
-        static_cast<void>(render::DrawText_456780(
-            descriptionX,
-            descriptionY,
-            3,
-            1,
-            8,
-            session.UiFrame().ime.description,
-            0,
-            0));
         context = session.UiFrame().inputState.currentContext;
     }
 

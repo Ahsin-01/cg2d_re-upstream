@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace cg::session { class ClientSession; }
@@ -29,6 +30,9 @@ void ShutdownIme_459040(session::ClientSession& session);
 // 原4734F0..473500的窄平台边界；保留IME查询及未使用键表采样后再借用描述。
 // HWT01：这是4731E0共用尾的窄平台helper；保IME查询、256B未用键表采样和描述借用顺序。
 [[nodiscard]] std::wstring_view QueryWindowImeDescription_4734F0(session::ClientSession& session) noexcept;
+
+// TSF 兜底：现代 TSF 输入法（微软拼音等）的 HKL 没有 IMM32 描述，改查当前键盘 TSF 配置名。
+[[nodiscard]] std::wstring QueryActiveImeDescription_Tsf() noexcept;
 
 // 原 sub_459580@[0x459580,0x4596C8)：处理 WM_IME_COMPOSITION 标志。
 char HandleImeCompositionFlags_459580(session::ClientSession& session, std::int16_t flags);
