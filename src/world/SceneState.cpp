@@ -3981,6 +3981,7 @@ void DrawBattleScene_43CBB0(session::ClientSession& session)
         script::UpdateLuaScene(session);
         cg::yobi::YobiClearUp_404D30(session);
         DetachWorldObjectActions_446610(session);
+        DetachPartyMapActions_51B0F0(session);
         session.WorldScene().map.crypt->rippleGate = std::int32_t{0};
         static_cast<void>(session.Connection().AcknowledgeBattleExit(0));
         return;
@@ -5018,13 +5019,30 @@ void RebuildPartyFollowOrder_46A990(session::ClientSession& session)
     if (session.WorldScene().partyActive == 0) {
         return;
     }
-    session.WorldScene().petFollowOrder.fill(0xFFFFu);
+    auto& scene = session.WorldScene();
+    scene.petFollowOrder.fill(0xFFFFu);
     std::size_t output = 0;
-    for (std::size_t index = 0; index < session.WorldScene().petMapSlots.size(); ++index) {
-        const auto& slot = session.WorldScene().petMapSlots[index];
-        if (slot.flags != 0 && slot.action != nullptr) {
-            session.WorldScene().petFollowOrder[output] = static_cast<std::uint16_t>(index);
-            ++output;
+    for (std::size_t index = 0; index < scene.petMapSlots.size(); ++index) {
+        auto& slot = scene.petMapSlots[index];
+        if (slot.flags == 0) {
+            slot.action = nullptr;
+            continue;
+        }
+        // 战斗退出/换图会把旧地图动作标死并释放；按对象编号重新绑定当前存活动作，避免留下悬空指针。
+        cg::yobi::YobiAction* action = nullptr;
+        if (scene.player != nullptr && slot.objectIndex == scene.player->objectIndex) {
+            action = scene.player->action;
+        } else {
+            action = FindObjectYobi_4462B0(session, static_cast<std::int32_t>(slot.objectIndex));
+        }
+        if (action != nullptr && action->deathFlag == 0) {
+            slot.action = action;
+            if (output < scene.petFollowOrder.size()) {
+                scene.petFollowOrder[output] = static_cast<std::uint16_t>(index);
+                ++output;
+            }
+        } else {
+            slot.action = nullptr;
         }
     }
 }
@@ -5033,7 +5051,7 @@ void ResetMapFollowersFromPath(session::ClientSession& session, cg::yobi::YobiAc
 {
     for (std::int32_t i = 1; i < 5; ++i) {
         auto& slot = session.WorldScene().petMapSlots[static_cast<std::size_t>(i)];
-        if (slot.flags != 0) {
+        if (slot.flags != 0 && slot.action != nullptr) {
             const bool isPlayer = slot.objectIndex == session.WorldScene().player->objectIndex;
             cg::yobi::ResetMapFollowerFromPath(session,
                 leader, i, slot.action, isPlayer, &session.WorldScene().player->direction);
@@ -10077,6 +10095,7 @@ std::int32_t __cdecl HandleMapChangeReply_5093F0(cg::network::CgConnection& conn
         static_cast<std::uint32_t>(a10), a12);
     static_cast<void>(detail::SetPlayerMapPosition_468330(connection.Owner(), a6, a7));
     detail::ClearWorldObjectsAndActions_4464D0(connection.Owner());
+    detail::DetachPartyMapActions_51B0F0(connection.Owner());
 
     const std::uint32_t mask = connection.Owner().WorldScene().map.crypt->value9FB918.mask;
     const std::uint32_t encoded = connection.Owner().WorldScene().map.crypt->value9FB918.encoded;
