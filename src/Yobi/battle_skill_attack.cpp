@@ -27,6 +27,11 @@ static constexpr std::array<std::int32_t, 5> kBattleSkillImages54D724 { // 原�
     0x1B29D, 0x1B29E, 0x1B29F, 0x1B2A0, 0x1B2A1,
 };
 
+// 原424896和435D57共用鲁莽图号。43BF00返回1..5，保留原基址的第0项。
+static constexpr std::array<std::int32_t, 6> kBattleMSkill2007Images54D5F4 { // 原常量参考：0x0054D5F4。
+    111067, 111068, 111069, 111070, 111071, 111072,
+};
+
 // 原[424620,426F9C)：完整九参攻击目标生产；D01仅次级图号入口置0一次。
 // 共享尾/字段与分支见doc/cg2d_battle_attack_targets_spec.md，保留原条件与追加次序。
 void TakeBattleMSkillAttackTargets_424620(
@@ -35,20 +40,18 @@ void TakeBattleMSkillAttackTargets_424620(
     std::int32_t* const sourcePosition, std::int32_t* const initialPosition,
     std::int32_t* const targetPosition, std::int32_t* const redirectedPosition)
 {
-    constexpr std::array<std::int32_t, 5> kAttackImages54D6D0 {
-        0x1B210, 0x1B211, 0x1B212, 0x1B213, 0x1B214
+    // 原指令按基址加档位乘4取图，有效项覆盖基址+4至+20。
+    constexpr std::array<std::int32_t, 6> kAttackImages54D6D0 {
+        111120, 111121, 111122, 111123, 111124, 111125
     };
-    constexpr std::array<std::int32_t, 5> kAttackImages54D5F4 {
-        0x1B1DB, 0x1B1DC, 0x1B1DD, 0x1B1DE, 0x1B1DF
+    constexpr std::array<std::int32_t, 6> kAttackImages54D608 {
+        111072, 111073, 111074, 111075, 111076, 111077
     };
-    constexpr std::array<std::int32_t, 5> kAttackImages54D608 {
-        0x1B1E0, 0x1B1E1, 0x1B1E2, 0x1B1E3, 0x1B1E4
+    constexpr std::array<std::int32_t, 6> kAttackImages54D694 {
+        111130, 111131, 111132, 111133, 111134, 111135
     };
-    constexpr std::array<std::int32_t, 5> kAttackImages54D694 {
-        0x1B21A, 0x1B21B, 0x1B21C, 0x1B21D, 0x1B21E
-    };
-    constexpr std::array<std::int32_t, 5> kAttackImages54D6BC {
-        0x1B206, 0x1B20C, 0x1B20D, 0x1B20E, 0x1B20F
+    constexpr std::array<std::int32_t, 6> kAttackImages54D6BC {
+        111110, 111116, 111117, 111118, 111119, 111120
     };
     std::int32_t sourceToken;
     std::int32_t firstSource;
@@ -217,7 +220,7 @@ FinishFirstTargetFailure:
     }
     if (skill == BattleSkill_Recklessness) {
         AppendBattleCast_4392A0(scene, scene->ownerSession->WorldScene().battle.allEntries[*initialPosition], BattleAction_PlaySkillActivationEffect);
-        scene->ownerSession->WorldScene().battle.allEntries[*initialPosition]->payload.battleActor->image102C = kAttackImages54D5F4[GetBattleValueBand_43BF00(levelIndex + 1)];
+        scene->ownerSession->WorldScene().battle.allEntries[*initialPosition]->payload.battleActor->image102C = kBattleMSkill2007Images54D5F4[GetBattleValueBand_43BF00(levelIndex + 1)];
         AppendBattleCast_4392A0(scene, scene->ownerSession->WorldScene().battle.allEntries[*initialPosition], BattleAction_PlayConfiguredEffect42);
         goto ReadFirstTarget;
     }
@@ -1266,10 +1269,6 @@ void TakeBattleMSkillTargets_426FC0(
         }
     }
 }
-
-static constexpr std::array<std::int32_t, 6> kBattleMSkill2007Images54D5F4 { // 原常量参考：0x0054D5F4。
-    111067, 111068, 111069, 111070, 111071, 111072,
-};
 
 // 原435B63..43695E及42B26D..42B282；caller先分流mode0和72/113/2017至完整424620攻击生产。
 [[maybe_unused]] void ProcessBattleMSkillAttackNonzeroMode(
