@@ -139,6 +139,7 @@ enum class WindowBigMapElementId : ElementId {
     CustomTextY,
     CustomTextSave,
     CustomTextCancel,
+    SearchInput = 118,
 };
 
 
@@ -216,6 +217,7 @@ enum BigMapElement : int {
     CustomName, CustomX, CustomY, CustomSave, CustomCancel, CustomEditorPanel,
     CustomTextSource, CustomTextAdd, CustomTextEdit, CustomTextDelete, CustomTextReload,
     CustomTextTitle, CustomTextName, CustomTextX, CustomTextY, CustomTextSave, CustomTextCancel,
+    SearchInput,
     ElementCount,
 };
 static_assert(NativeElementKey(CustomSource) == static_cast<ElementId>(WindowBigMapElementId::CustomSource));
@@ -294,8 +296,8 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_MouseArea, 332, 94, 12, 178, 0, {.mouseFlags = &gBigMapListScrollFlags}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element15)}, // ListScrollTrack
     {WindowElementType_Graphic, 333, 83, 11, 11, 0, {.graphic = &gBigMapScrollUpGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element16)}, // ListScrollUp
     {WindowElementType_Graphic, 333, 272, 11, 11, 0, {.graphic = &gBigMapScrollDownGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element17)}, // ListScrollDown
-    {WindowElementType_Graphic, 102, 293, 20, 20, 0, {.graphic = &gBigMapPreviousPageGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element18)}, // ListPreviousPage
-    {WindowElementType_Graphic, 124, 293, 20, 20, 0, {.graphic = &gBigMapNextPageGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element19)}, // ListNextPage
+    {WindowElementType_Graphic, 107, 293, 20, 20, 0, {.graphic = &gBigMapPreviousPageGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element18)}, // ListPreviousPage
+    {WindowElementType_Graphic, 129, 293, 20, 20, 0, {.graphic = &gBigMapNextPageGraphic}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element19)}, // ListNextPage
     {WindowElementType_EventArea, 102, 83, 222, 20, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element20)}, // 坐标行0
     {WindowElementType_EventArea, 102, 103, 222, 20, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element21)}, // 坐标行1
     {WindowElementType_EventArea, 102, 123, 222, 20, 0, {}, &WindowBigMap_Element, -1, static_cast<ElementId>(WindowBigMapElementId::Element22)}, // 坐标行2
@@ -354,7 +356,7 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_Text, 252, 265, 72, 16, 0, {.text = &gBigMapListRowText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element75)}, // 地点坐标9
     {WindowElementType_Text, 115, 52, 0, 0, 1, {.text = &gBigMapListText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element76)}, // TextListToggle
     {WindowElementType_Text, 102, 85, 222, 16, 0, {.text = &gBigMapListEmptyText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element77)}, // TextListEmpty
-    {WindowElementType_Text, 154, 297, 170, 16, 0, {.text = &gBigMapListRowText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element78)}, // TextListPage
+    {WindowElementType_Text, 159, 297, 170, 16, 0, {.text = &gBigMapListRowText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element78)}, // TextListPage
     {WindowElementType_Graphic, 10, 10, 184, 38, 1, {.graphic = &gBigMapMapNameGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element79)}, // MapNameImage
     {WindowElementType_Graphic, 44, 101, 14, 14, 0, {.graphic = &gBigMapPlayerGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element80)}, // PlayerLegendImage
     {WindowElementType_Graphic, 44, 121, 14, 14, 0, {.graphic = &gBigMapTargetGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element81)}, // TargetLegendImage
@@ -395,6 +397,7 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_Text, 510, 147, 12, 16, 0, {.text = &gBigMapCustomTexts[8]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextY)},
     {WindowElementType_Text, 431, 187, 30, 16, 0, {.text = &gBigMapCustomTexts[9]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextSave)},
     {WindowElementType_Text, 507, 187, 30, 16, 0, {.text = &gBigMapCustomTexts[10]}, &WindowElement_NoOp, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::CustomTextCancel)},
+    {WindowElementType_Input, 214, 294, 125, 18, 0, {}, &WindowBigMap_Element, kCustomPointOrder, static_cast<ElementId>(WindowBigMapElementId::SearchInput)},
 };
 static_assert(std::size(gBigMapElements) == ElementCount);
 
@@ -402,10 +405,69 @@ static_assert(std::size(gBigMapElements) == ElementCount);
 WindowPrototype gWindowPrototypeBigMap{2, 4, 0, 0, 640, 480, 0, ElementCount,
     gBigMapElements, &WindowBigMap_Update, &WindowBigMap_Draw, &WindowBigMap_Release};
 
+static bool IsSearchKeywordChar(const wchar_t ch) noexcept
+{
+    if (ch < 0x20 || (ch >= 0x7F && ch <= 0x9F)) return false;
+    if (ch >= 0xD800 && ch <= 0xDFFF) return false;
+    if ((ch >= 0x200B && ch <= 0x200F) || (ch >= 0x202A && ch <= 0x202E)
+        || (ch >= 0x2060 && ch <= 0x2064) || ch == 0xFEFF) return false;
+    switch (ch) {
+    case L'%': case L'{': case L'}': case L'\\': case L'/':
+    case L'"': case L'\'': case L'`': case L'|':
+        return false;
+    default:
+        return true;
+    }
+}
+
+static wchar_t FoldSearchChar(const wchar_t ch) noexcept
+{
+    return (ch >= L'A' && ch <= L'Z') ? static_cast<wchar_t>(ch - L'A' + L'a') : ch;
+}
+
+static bool SearchContains(const std::wstring& haystack, const std::wstring& needle)
+{
+    if (needle.empty()) return true;
+    if (needle.size() <= haystack.size()) {
+        for (std::size_t i = 0; i + needle.size() <= haystack.size(); ++i) {
+            std::size_t j = 0;
+            while (j < needle.size() && FoldSearchChar(haystack[i + j]) == FoldSearchChar(needle[j])) ++j;
+            if (j == needle.size()) return true;
+        }
+    }
+    std::size_t j = 0;
+    for (const wchar_t ch : haystack) {
+        if (FoldSearchChar(ch) == FoldSearchChar(needle[j])) {
+            if (++j == needle.size()) return true;
+        }
+    }
+    return false;
+}
+
+static std::vector<std::wstring> SplitSearchTokens(const std::wstring& keyword)
+{
+    std::vector<std::wstring> tokens;
+    std::wstring current;
+    for (const wchar_t ch : keyword) {
+        if (ch == L' ' || ch == L'\t' || ch == L'\u3000') {
+            if (!current.empty()) {
+                tokens.push_back(std::move(current));
+                current.clear();
+            }
+        } else {
+            current.push_back(ch);
+        }
+    }
+    if (!current.empty()) tokens.push_back(std::move(current));
+    return tokens;
+}
+
 struct BigMapWindowState final {
     WindowInstance& window; // 借用原生实例，release回调先销毁本业务状态。
     BigMapSurface map;
     std::map<std::pair<int, int>, BigMapAnnotation> annotations;
+    std::wstring searchKeyword;
+    std::vector<std::wstring> searchTokens;
     std::vector<const BigMapAnnotation*> coordinateRows; // 借用annotations节点，重载前先清空。
     std::array<BigMapCustomPoint, kCustomPointCount> customPoints{};
     int selectedCustomSlot = -1, editingCustomSlot = -1;
@@ -440,6 +502,16 @@ struct BigMapWindowState final {
             data.ownedInput->color = 6; // 输入时红字；失焦由本窗口以3号蓝色绘制。
             data.ownedInput->maxLength = index == CustomName ? 23 : 5;
         }
+        if (auto* const searchElement = window.FindElementById(NativeElementKey(SearchInput))) {
+            if (searchElement->data.input) {
+                auto& data = *searchElement->data.input;
+                data.ownedInput = new WindowTextInputState;
+                data.context = &data.ownedInput->context;
+                data.ownedInput->font = kMapFont;
+                data.ownedInput->color = 3; // 聚焦与失焦均为3号蓝色。
+                data.ownedInput->maxLength = 24;
+            }
+        }
         Layout();
         // 原型保持固定布局；仅初始化时按当前字体度量入口的10px间距。
         auto* const labelElement = window.FindElementById(NativeElementKey(TextToggle));
@@ -470,7 +542,37 @@ struct BigMapWindowState final {
         for (int index = CustomName; index <= CustomY; ++index) {
             if (auto* element = window.FindElementById(NativeElementKey(index))) WindowElement_BlurInput(*element);
         }
+        if (auto* element = window.FindElementById(NativeElementKey(SearchInput))) WindowElement_BlurInput(*element);
         editingCustomSlot = -1;
+    }
+
+    std::wstring ReadSearchKeyword() const {
+        auto* const element = window.FindElementById(NativeElementKey(SearchInput));
+        if (!element || !element->data.input || !element->data.input->context) return {};
+        const std::wstring raw = input::ContextText(*element->data.input->context);
+        std::wstring keyword;
+        keyword.reserve(raw.size());
+        for (const wchar_t ch : raw) {
+            if (IsSearchKeywordChar(ch)) keyword.push_back(ch);
+        }
+        const auto isSpace = [](const wchar_t ch) { return ch == L' ' || ch == L'\t' || ch == L'\u3000'; };
+        std::size_t begin = 0;
+        while (begin < keyword.size() && isSpace(keyword[begin])) ++begin;
+        std::size_t end = keyword.size();
+        while (end > begin && isSpace(keyword[end - 1])) --end;
+        return keyword.substr(begin, end - begin);
+    }
+
+    bool MatchesSearch(const BigMapAnnotation& point) const {
+        if (searchTokens.empty()) return true;
+        const std::wstring coordinate = std::format(L"{}, {}", point.x, point.y);
+        const std::wstring compactCoordinate = std::format(L"{},{}", point.x, point.y);
+        for (const auto& token : searchTokens) {
+            if (!SearchContains(point.name, token)
+                && !SearchContains(coordinate, token)
+                && !SearchContains(compactCoordinate, token)) return false;
+        }
+        return true;
     }
 
     void RefreshCustomPointDisplay(int slot) {
@@ -665,7 +767,10 @@ struct BigMapWindowState final {
                 } else { coordinate.text.clear(); }
             }
         }
-        if (auto* const indexedElement = window.FindElementById(NativeElementKey(TextListEmpty)); indexedElement) indexedElement->visible = listOpen && coordinateRows.empty();
+        if (auto* const indexedElement = window.FindElementById(NativeElementKey(TextListEmpty)); indexedElement) {
+            indexedElement->visible = listOpen && coordinateRows.empty();
+            if (indexedElement->data.text) indexedElement->data.text->text = searchKeyword.empty() ? L"暂无坐标" : L"无匹配坐标";
+        }
         const int pages = (static_cast<int>(coordinateRows.size()) + kCoordinateRows - 1) / kCoordinateRows;
         // 末屏允许不足10行时向前补齐；到达尾部显示末页。
         const int page = pages == 0 ? 0 : listFirstRow == MaxListFirstRow() ? pages : listFirstRow / kCoordinateRows + 1;
@@ -687,12 +792,13 @@ struct BigMapWindowState final {
         coordinateRows.clear();
         if (customPointsMode) {
             for (const auto& entry : customPoints) {
-                if (entry.record.used != 0) coordinateRows.push_back(&entry.display);
+                if (entry.record.used != 0 && MatchesSearch(entry.display)) coordinateRows.push_back(&entry.display);
             }
         } else {
             for (const auto& [position, point] : annotations) {
                 if (categories[point.category] && point.x >= 0 && point.y >= 0
-                    && point.x < map.mapWidth && point.y < map.mapHeight) coordinateRows.push_back(&point);
+                    && point.x < map.mapWidth && point.y < map.mapHeight
+                    && MatchesSearch(point)) coordinateRows.push_back(&point);
             }
         }
         listDirty = false;
@@ -789,6 +895,10 @@ struct BigMapWindowState final {
         if (auto* const panel = window.FindElementById(NativeElementKey(ListPanelArea))) {
             panel->visible = listOpen;
             panel->height = gBigMapElements[ListPanelArea].height + (customPointsMode ? 36 : 0);
+        }
+        if (auto* const searchElement = window.FindElementById(NativeElementKey(SearchInput))) {
+            searchElement->visible = listOpen;
+            if (searchElement->visible != 1) WindowElement_BlurInput(*searchElement);
         }
         if (auto* const indexedElement15 = window.FindElementById(NativeElementKey(TextListPage)); indexedElement15) indexedElement15->visible = listOpen;
         if (auto* const indexedElement16 = window.FindElementById(NativeElementKey(ListPreviousPage)); indexedElement16) indexedElement16->visible = listOpen;
@@ -906,6 +1016,12 @@ struct BigMapWindowState final {
             LoadAnnotations();
             LoadCustomPoints();
         }
+        const std::wstring nextSearch = ReadSearchKeyword();
+        if (nextSearch != searchKeyword) {
+            searchKeyword = nextSearch;
+            searchTokens = SplitSearchTokens(searchKeyword);
+            listDirty = true;
+        }
         if (followPlayer) {
             map.mapX = static_cast<int>(window.ownerSession->WorldScene().map.crypt->playerX);
             map.mapY = static_cast<int>(window.ownerSession->WorldScene().map.crypt->playerY);
@@ -976,6 +1092,14 @@ struct BigMapWindowState final {
         if (!elementPtr) { return 0; }
         auto& element = (*elementPtr);
         element.state = acceptsMouse ? static_cast<std::uint32_t>(events) : MouseFlag_None;
+        if (index == SearchInput) {
+            if (!acceptsMouse || (window.state & WIN_STATE_CLOSE)) return 0;
+            if (events & MouseFlag_Hover) {
+                window.ownerSession->UiFrame().hoverText = L"输入文字搜索坐标";
+                return 1;
+            }
+            return 0;
+        }
         if (index >= CustomSource) {
             if (index == CustomSource || (index == CustomTextSource && (element.state & MouseFlag_Hover))) {
                 if (auto* const source = window.FindElementById(NativeElementKey(CustomSource))) {
@@ -1218,8 +1342,9 @@ struct BigMapWindowState final {
                 else RendererDrawTextClipped(window.x + element.x + 3, window.y + element.y + 2,
                     FONT_LAYER_WINDOW, kMapFont, 3, input::ContextText(*context), 0, 0, &inputClip);
                 RendererBreakWindowTextBatch();
+                const std::uint32_t inputBackground = elementId == NativeElementKey(SearchInput) ? 0x80FFFFFFu : 0xD0FFFFFFu;
                 RendererDrawRectClipped(window.x + element.x, window.y + element.y, element.width, element.height,
-                    LAYER_UI, 0xD0FFFFFFu, &clip);
+                    LAYER_UI, inputBackground, &clip);
             } else if (element.type == WindowElementType_Text) {
                 const auto& data = *element.data.text;
                 auto textClip = clip;
