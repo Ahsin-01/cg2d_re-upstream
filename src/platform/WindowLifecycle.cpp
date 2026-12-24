@@ -613,6 +613,31 @@ RECT SessionGameRect(HWND window) noexcept
     return {-margins.left, -margins.top, client.right - margins.right, client.bottom - margins.bottom};
 }
 
+bool ResizeSessionGameArea(HWND window, const RECT& bounds) noexcept
+{
+    const auto desired = SessionOuterRect(session_window_detail::WindowDpi(window));
+    const LONG width = desired.right - desired.left;
+    const LONG height = desired.bottom - desired.top;
+    LONG x = bounds.left, y = bounds.top;
+    MONITORINFO monitor {sizeof(MONITORINFO)};
+    if (GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        const auto& work = monitor.rcWork;
+        x = std::clamp(x, work.left, std::max(work.left, work.right - width));
+        y = std::clamp(y, work.top, std::max(work.top, work.bottom - height));
+    }
+    gWindowResizePhase = 0;
+    if (!SetWindowPos(window, nullptr, x, y, width, height,
+        SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED)) return false;
+    const auto game = SessionGameRect(window);
+    const auto expected = SessionGameSize(session_window_detail::WindowDpi(window));
+    if (IsRectEmpty(&game) || game.right - game.left != expected.cx
+        || game.bottom - game.top != expected.cy) return false;
+    gCurrentClientWidth = expected.cx;
+    gCurrentClientHeight = expected.cy;
+    ++gCaptionRevision;
+    return true;
+}
+
 std::uint64_t SessionCaptionRevision() noexcept { return gCaptionRevision; }
 
 bool DrawSessionCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAssets*& assets)

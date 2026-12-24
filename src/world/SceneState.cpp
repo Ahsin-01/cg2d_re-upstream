@@ -37,6 +37,7 @@
 #include "cg/resource/ResourcePaths.hpp"
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "../Yobi/base.hpp"
+#include "../Yobi/battle_base.hpp"
 #include "cg/ui/WindowRuntime.hpp"
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/render/GraphicDxCache.hpp"
@@ -2332,7 +2333,7 @@ std::int32_t FindMissingMapRectanglesAhead_469870(session::ClientSession& sessio
             if (x >= 0 && x < std::bit_cast<std::int32_t>(session.WorldScene().map.width)
                 && y >= 0 && y < std::bit_cast<std::int32_t>(session.WorldScene().map.height)
                 && session.WorldScene().map.data.hits[static_cast<std::size_t>(
-                    span * (step + 9) + 19)] == 0) {
+                    span * (y - session.WorldScene().map.yStart) + x - session.WorldScene().map.xStart)] == 0) {
                 const std::size_t index = session.WorldScene().map.missingRectangleCount;
                 session.WorldScene().map.windowEndX[index] = static_cast<std::int16_t>(x + 1);
                 session.WorldScene().map.windowStartX[index] = static_cast<std::int16_t>(x - 1);
@@ -2362,7 +2363,7 @@ std::int32_t FindMissingMapRectanglesAhead_469870(session::ClientSession& sessio
             if (x >= 0 && x < xBound
                 && y >= 0 && y < std::bit_cast<std::int32_t>(session.WorldScene().map.height)
                 && session.WorldScene().map.data.hits[static_cast<std::size_t>(
-                    9 * span + 19 + step)] == 0) {
+                    span * (y - session.WorldScene().map.yStart) + x - session.WorldScene().map.xStart)] == 0) {
                 const std::size_t index = session.WorldScene().map.missingRectangleCount;
                 session.WorldScene().map.windowStartY[index] = static_cast<std::int16_t>(y - 1);
                 session.WorldScene().map.windowStartX[index] = static_cast<std::int16_t>(x - 1);
@@ -2395,7 +2396,7 @@ std::int32_t FindMissingMapRectanglesAhead_469870(session::ClientSession& sessio
             if (x >= 0 && x < xBound
                 && y >= 0 && y < std::bit_cast<std::int32_t>(session.WorldScene().map.height)
                 && session.WorldScene().map.data.hits[static_cast<std::size_t>(
-                    span * (step + 9) + 41)] == 0) {
+                    span * (y - session.WorldScene().map.yStart) + x - session.WorldScene().map.xStart)] == 0) {
                 const std::size_t index = session.WorldScene().map.missingRectangleCount;
                 session.WorldScene().map.windowStartY[index] = static_cast<std::int16_t>(y - 1);
                 session.WorldScene().map.windowStartX[index] = static_cast<std::int16_t>(x);
@@ -2428,7 +2429,7 @@ std::int32_t FindMissingMapRectanglesAhead_469870(session::ClientSession& sessio
             if (x >= 0 && x < xBound
                 && y >= 0 && y < std::bit_cast<std::int32_t>(session.WorldScene().map.height)
                 && session.WorldScene().map.data.hits[static_cast<std::size_t>(
-                    31 * span + 19 + step)] == 0) {
+                    span * (y - session.WorldScene().map.yStart) + x - session.WorldScene().map.xStart)] == 0) {
                 const std::size_t index = session.WorldScene().map.missingRectangleCount;
                 session.WorldScene().map.windowStartY[index] = static_cast<std::int16_t>(y);
                 session.WorldScene().map.windowStartX[index] = static_cast<std::int16_t>(x - 1);
@@ -2486,8 +2487,11 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
     const std::int32_t xStart, const std::int32_t yStart,
     const std::int32_t xEnd, const std::int32_t yEnd,
     std::uint16_t* const tile, std::uint16_t* const obj,
-    std::uint16_t* const hit)
+    std::uint16_t* const hit, const std::size_t capacity)
 {
+    const auto columns = static_cast<std::int64_t>(xEnd) - xStart;
+    const auto rows = static_cast<std::int64_t>(yEnd) - yStart;
+    if (columns < 0 || rows < 0 || (columns > 0 && rows > static_cast<std::int64_t>(capacity) / columns)) return -1;
     const auto path = FormatMapDataPath_468520(mapId, session.WorldScene().map.cachePathKey, floor);
     std::FILE* const file =
         _wfopen(path.c_str(), kMapReadMode);
@@ -2496,9 +2500,9 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
         return -1;
     }
 
-    std::memset(tile, 0, kMapBufferCells * sizeof(std::uint16_t));
-    std::memset(obj, 0, kMapBufferCells * sizeof(std::uint16_t));
-    std::memset(hit, 0, kMapBufferCells * sizeof(std::uint16_t));
+    std::fill_n(tile, capacity, 0);
+    std::fill_n(obj, capacity, 0);
+    std::fill_n(hit, capacity, 0);
     for (int i = 0; i < 4; ++i) {
         std::fgetc(file);
     }
@@ -2806,20 +2810,26 @@ std::int32_t __cdecl LoadAutoMapColorData_46DC90(session::ClientSession& session
 }
 
 // 原 [0x468200,0x46828D)：四次独立读取玩家坐标，裁剪后发布两个跨度。
-std::uint16_t __cdecl UpdatePlayerMapWindow_468200(session::ClientSession& session)
+std::uint16_t __cdecl UpdatePlayerMapWindow_468200(session::ClientSession& session, const bool layoutOnly)
 {
+    const auto coordinate = [layoutOnly](platform::LegacyCryptInt& value) {
+        return layoutOnly ? value.Peek() : static_cast<std::int32_t>(value);
+    };
+    // 64×48 的菱形地砖。屏幕角点在地图坐标上的距离为半宽/64 + 半高/48。
+    const auto radius = (3LL * platform::gWindowWidth + 4LL * platform::gWindowHeight + 383) / 384;
+    const int padding = static_cast<int>(std::clamp<long long>(radius + 2 - 20, 0, kMaxMapViewportPadding));
     session.WorldScene().map.xStart = std::bit_cast<std::int16_t>(
         static_cast<std::uint16_t>(
-            (session.WorldScene().map.crypt->playerX + -30)));
+            (coordinate(session.WorldScene().map.crypt->playerX) - 30 - padding)));
     session.WorldScene().map.yStart = std::bit_cast<std::int16_t>(
         static_cast<std::uint16_t>(
-            (session.WorldScene().map.crypt->playerY + -20)));
+            (coordinate(session.WorldScene().map.crypt->playerY) - 20 - padding)));
     session.WorldScene().map.xEnd = std::bit_cast<std::int16_t>(
         static_cast<std::uint16_t>(
-            (session.WorldScene().map.crypt->playerX + 21)));
+            (coordinate(session.WorldScene().map.crypt->playerX) + 21 + padding)));
     session.WorldScene().map.yEnd = std::bit_cast<std::int16_t>(
         static_cast<std::uint16_t>(
-            (session.WorldScene().map.crypt->playerY + 31)));
+            (coordinate(session.WorldScene().map.crypt->playerY) + 31 + padding)));
 
     ClipMapRectangleToBounds_468290(session, &session.WorldScene().map.xStart, &session.WorldScene().map.yStart, &session.WorldScene().map.xEnd, &session.WorldScene().map.yEnd);
     const std::uint16_t xEnd = static_cast<std::uint16_t>(session.WorldScene().map.xEnd);
@@ -4202,7 +4212,7 @@ std::int32_t __cdecl LoadAndDrawMapTiles_469030(session::ClientSession& session)
     const std::int32_t loadMapId = std::bit_cast<std::int32_t>(session.WorldScene().map.mapId);
     const std::int32_t loadResult = ReadMapCacheRectangle_468C40(session,
         loadMapId, loadFloor, loadXStart, loadYStart, loadXEnd, loadYEnd,
-        session.WorldScene().map.data.tiles.data(), session.WorldScene().map.data.objects.data(), session.WorldScene().map.data.hits.data());
+        session.WorldScene().map.data.tiles.data(), session.WorldScene().map.data.objects.data(), session.WorldScene().map.data.hits.data(), kMapViewportCells);
     if (loadResult >= 0) {
         const std::int32_t walkYEnd = session.WorldScene().map.yEnd;
         const std::int32_t walkXEnd = session.WorldScene().map.xEnd;
@@ -4272,7 +4282,7 @@ std::int32_t __cdecl BuildGraphicMapWalkability_4693F0(
     const std::uint16_t* tile, const std::uint16_t* obj,
     const std::uint16_t* hit, std::uint16_t* walk)
 {
-    std::memset(walk, 0, kMapBufferCells * sizeof(std::uint16_t));
+    std::fill_n(walk, std::max(0, xEnd - xStart) * std::max(0, yEnd - yStart), 0);
     const std::int32_t width = xEnd - xStart;
     const std::int32_t height = yEnd - yStart;
     if (width < 1 || height < 1) {
@@ -4371,7 +4381,7 @@ std::int32_t __cdecl BuildMapWalkability_46D9C0(session::ClientSession& session,
     if (session.WorldScene().map.resourceMode != 1) {
         return BuildGraphicMapWalkability_4693F0(xStart, yStart, xEnd, yEnd, tile, obj, hit, walk);
     }
-    std::memset(walk, 0, kMapBufferCells * sizeof(std::uint16_t));
+    std::fill_n(walk, std::max(0, xEnd - xStart) * std::max(0, yEnd - yStart), 0);
     const std::int32_t width = xEnd - xStart;
     const std::int32_t remaining = yEnd - yStart;
     if (width < 1 || remaining < 1) {
@@ -9685,6 +9695,24 @@ void CenterBattleLayoutToWindow(session::ClientSession& session)
         point[1] += deltaY;
         point[2] += deltaX;
         point[3] += deltaY;
+    }
+    // 运行中的战斗角色及移动目标跟随阵位平移，不重置播放进度。
+    for (auto* action : session.WorldScene().battle.entries) {
+        if (!action || action->payloadKind != cg::yobi::YobiPayloadKind::BattleActor
+            || !action->payload.battleActor) continue;
+        auto& actor = *action->payload.battleActor;
+        action->x += deltaX;
+        action->y += deltaY;
+        action->origin_x_offset40 += static_cast<float>(deltaX);
+        action->origin_y_offset44 += static_cast<float>(deltaY);
+        actor.x00 += deltaX;
+        actor.y04 += deltaY;
+        actor.x08 += deltaX;
+        actor.y0C += deltaY;
+        actor.x10 += deltaX;
+        actor.y14 += deltaY;
+        actor.moveTargetXFE8 += deltaX;
+        actor.moveTargetYFEC += deltaY;
     }
     appliedOffsetX = offsetX;
     appliedOffsetY = offsetY;

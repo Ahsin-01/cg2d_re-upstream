@@ -151,7 +151,7 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
     std::int32_t xStart, std::int32_t yStart,
     std::int32_t xEnd, std::int32_t yEnd,
     std::uint16_t* tile, std::uint16_t* obj,
-    std::uint16_t* hit); // 原 [0x468C40,0x468F25)，真实三平面文件装载依赖。
+    std::uint16_t* hit, std::size_t capacity = kMapBufferCells); // 原 [0x468C40,0x468F25)，三平面地图缓存。
 // 原函数：0x004682E0。
 void __cdecl SetWorldMapMetadata_4682E0(
     session::ClientSession& session,
@@ -193,7 +193,7 @@ void __cdecl PopPendingMovementDirection_46BCF0(session::ClientSession& session)
 // 原函数：0x00467F30。
 std::int32_t* InitializeWorldMapState_467F30(session::ClientSession& session); // 原 [0x467F30,0x4681AB)，透传 46CF20 一过尾指针。
 // 原函数：0x00468200。
-std::uint16_t __cdecl UpdatePlayerMapWindow_468200(session::ClientSession& session);        // 原 [0x468200,0x46828D)，仅返回 AX 位模式。
+std::uint16_t __cdecl UpdatePlayerMapWindow_468200(session::ClientSession& session, bool layoutOnly = false); // 布局刷新只观察坐标。
 // 原函数：0x0046CEC0。
 std::int32_t __cdecl GetPlayerMapCoordinateSum_46CEC0(session::ClientSession& session);         // 原 [0x46CEC0,0x46CED6)，先读 Y 再对 X 加。
 // 原函数：0x0046CEE0。
