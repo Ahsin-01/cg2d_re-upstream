@@ -37,8 +37,9 @@ namespace cg::resource {
 std::uint8_t gAutoMapColors927F48[AutoMapColorCapacity] {}; // 原全局：0x00927F48。
 std::size_t gBinLoaderGroupCount = 0;
 
-// BLM01：六类路径的唯一拥有者，不再受旧256字节拼接槽限制。
+// 一份完整配置供所有档位共用，活动路径只借用稳定字符串。
 struct BinSet {
+    std::string filter;
     std::wstring graphic;
     std::wstring graphicInfo;
     std::wstring anime;
@@ -47,6 +48,7 @@ struct BinSet {
     std::wstring coordinateInfo;
 };
 static std::array<BinSet, BinLoaderMaxGroups> gBinSets;
+static BinSelection gActiveBins;
 
 static std::optional<bool> MatchesBinSetWindowFilter(
     std::string_view expression, const std::int32_t width, const std::int32_t height)
@@ -245,6 +247,55 @@ wchar_t* gAnimeInfoPaths[BinLoaderMaxGroups] {}; // 原全局：0x0062D150。
 wchar_t* gCoordinatePaths[BinLoaderMaxGroups] {}; // 原全局：0x0062B5C0。
 wchar_t* gCoordinateInfoPaths[BinLoaderMaxGroups] {}; // 原全局：0x0062D12C。
 
+BinSelection SelectBins(const int width, const int height)
+{
+    BinSelection result {};
+    for (std::size_t slot = 0; slot < gBinLoaderGroupCount; ++slot) {
+        const auto& set = gBinSets[slot];
+        const auto match = MatchesBinSetWindowFilter(set.filter, width, height);
+        if (!match) {
+            throw std::runtime_error("BinLoader group " + std::to_string(slot + 1) + ": invalid Filter expression.");
+        }
+        if (*match && (!set.graphic.empty() || !set.graphicInfo.empty() || !set.anime.empty()
+            || !set.animeInfo.empty() || !set.coordinate.empty() || !set.coordinateInfo.empty())) {
+            result.set(slot);
+        }
+    }
+    return result;
+}
+
+BinSelection ActiveBins() noexcept { return gActiveBins; }
+
+BinPaths PathsForBins(const BinSelection selection) noexcept
+{
+    static BinSet empty;
+    BinPaths paths {};
+    for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
+        BinSet& set = selection[slot] ? gBinSets[slot] : empty;
+        paths.graphic[slot] = set.graphic.data();
+        paths.graphicInfo[slot] = set.graphicInfo.data();
+        paths.anime[slot] = set.anime.data();
+        paths.animeInfo[slot] = set.animeInfo.data();
+        paths.coordinate[slot] = set.coordinate.data();
+        paths.coordinateInfo[slot] = set.coordinateInfo.data();
+    }
+    return paths;
+}
+
+void PublishBins(const BinSelection selection) noexcept
+{
+    const auto paths = PathsForBins(selection);
+    for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
+        gGraphicPaths[slot] = paths.graphic[slot];
+        gGraphicInfoPaths[slot] = paths.graphicInfo[slot];
+        gAnimePaths[slot] = paths.anime[slot];
+        gAnimeInfoPaths[slot] = paths.animeInfo[slot];
+        gCoordinatePaths[slot] = paths.coordinate[slot];
+        gCoordinateInfoPaths[slot] = paths.coordinateInfo[slot];
+    }
+    gActiveBins = selection;
+}
+
 static std::vector<platform::WindowResolution> ReadResolutions(const YAML::Node& config)
 {
     const auto entries = config["Resolution"];
@@ -295,16 +346,11 @@ int BuildResourcePaths()
             if (slot < sets.size()) {
                 const YAML::Node entry = sets[slot];
                 if (const YAML::Node filter = entry["Filter"]; filter.IsDefined() && !filter.IsNull()) {
-                    const auto matches = filter.IsScalar()
-                        ? MatchesBinSetWindowFilter(filter.Scalar(), platform::gWindowWidth, platform::gWindowHeight)
-                        : std::nullopt;
-                    if (!matches.has_value()) {
+                    if (!filter.IsScalar()) {
                         throw std::runtime_error("BinLoader group " + std::to_string(slot + 1)
                             + ": invalid Filter expression.");
                     }
-                    if (!*matches) {
-                        continue; // 跳过整组文件，保留原配置槽号。
-                    }
+                    set.filter = filter.Scalar();
                 }
                 set.graphic = text::FromUtf8Wide(entry["Graphic"].as<std::string>(""));
                 set.graphicInfo = text::FromUtf8Wide(entry["GraphicInfo"].as<std::string>(""));
@@ -314,19 +360,12 @@ int BuildResourcePaths()
                 set.coordinateInfo = text::FromUtf8Wide(entry["CoordinateInfo"].as<std::string>(""));
             }
         }
+        gBinLoaderGroupCount = sets.size();
+        const auto selection = SelectBins(platform::gWindowWidth, platform::gWindowHeight);
         login::LoadLoginServerGroups(config);
         render::SetFontConfiguration(config["Fonts"]);
         yobi::SetBattleEffectConfiguration(config["EffectHook"]);
-        for (std::size_t slot = 0; slot < BinLoaderMaxGroups; ++slot) {
-            BinSet& set = gBinSets[slot];
-            gGraphicPaths[slot] = set.graphic.data();
-            gGraphicInfoPaths[slot] = set.graphicInfo.data();
-            gAnimePaths[slot] = set.anime.data();
-            gAnimeInfoPaths[slot] = set.animeInfo.data();
-            gCoordinatePaths[slot] = set.coordinate.data();
-            gCoordinateInfoPaths[slot] = set.coordinateInfo.data();
-        }
-        gBinLoaderGroupCount = sets.size();
+        PublishBins(selection);
         VM_HARD2_END
     } catch (const std::exception& error) {
         m_log_iw(L"cgmsv.yml 加载失败：%ls\n", text::FromLegacyDisplayWide(error.what()).c_str());
