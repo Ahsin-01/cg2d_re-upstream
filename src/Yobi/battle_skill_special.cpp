@@ -2069,7 +2069,7 @@ static void ProcessBattleMSkill98StatusTargets(YobiAction* const scene, BattleSc
     payload->packetSubState58 = BattleMSkillPhase_WaitForTurnReady;
 }
 
-// 原42FDCF..430162，SKL400保留异位置两次动作0及正常255/空目标的不同出口。
+// 原42FDCF..430162，SKL400保留异位置两次动作0；已退场的目标仍消费完整记录。
 [[maybe_unused]] void ProcessBattleMSkill400(
     YobiAction* const scene, BattleScenePayload* const payload, const std::int32_t fpUsed)
 {
@@ -2127,11 +2127,11 @@ static void ProcessBattleMSkill98StatusTargets(YobiAction* const scene, BattleSc
             AppendBattleEffect_439400(scene->ownerSession->WorldScene().battle.allEntries[scene->ownerSession->WorldScene().battle.mCasterPosition], {255, 0, 0, 0});
             break;
         }
-        if (scene->ownerSession->WorldScene().battle.allEntries[parsedTargetPosition] == nullptr) {
-            FinishBattleEvent_43B6C0(scene);
-            break;
-        }
         const std::uint32_t resultFlags = static_cast<std::uint32_t>(TakeBattleMInteger_438F70(scene));
+        if (scene->ownerSession->WorldScene().battle.allEntries[parsedTargetPosition] == nullptr) {
+            // 提前结束会重置已排好的动作，并让同组下一条消息从本次突风中间开始读。
+            continue;
+        }
         const std::int32_t effectTargetPosition = scene->ownerSession->WorldScene().battle.mTargetPosition;
         scene->ownerSession->WorldScene().battle.mResultFlags = resultFlags;
         const std::int32_t effectCasterPosition = scene->ownerSession->WorldScene().battle.mCasterPosition;

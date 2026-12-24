@@ -658,6 +658,7 @@ YobiAction* NewBattleEffect_41CD00(
                 action->motionMagnitude54 = static_cast<float>(speed);
                 payload->castSkill103C = sourcePayload->castSkill103C;
                 payload->castSkillLevel1044 = sourcePayload->castSkillLevel1044;
+                payload->caster1070 = sourcePayload->caster1070; // 突风只推进本次战斗事件排定的目标动作。
                 payload->skillMeta = sourcePayload->skillMeta; // E01／41DD50。
                 action->origin_x_offset40 = 320.0F;
                 action->origin_y_offset44 = 260.0F;

@@ -8,6 +8,7 @@
 
 #include "battle_attachment.hpp"
 #include "battle_display.hpp"
+#include "battle_message.hpp"
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "../world/BattleState.hpp"
 #include "../world/WorldMapState.hpp"
@@ -766,6 +767,34 @@ std::int32_t CheckBattleTurnReady_4394A0(
             const std::int32_t count = payload->waitCountAC + 1;
             payload->waitCountAC = count;
             if (count > 1200) {
+                if (parent->callback == UpdateBattleEvent_427470 && parent->phase == BattleMHeader_SKL
+                    && payload->skill7C == BattleSkill_MonWind) {
+                    // 风仍在途中时，按出界交接目标。整组重排回位会丢掉已判定的退场动作。
+                    const auto& entries = parent->ownerSession->WorldScene().battle.allEntries;
+                    bool resumed = false;
+                    for (std::size_t slot = 0; slot < entries.size(); ++slot) {
+                        YobiAction* const target = entries[slot];
+                        if ((payload->entryMaskA8 & (1u << slot)) == 0 || target == nullptr || target->phase != BattleAction_Idle) {
+                            continue;
+                        }
+                        const auto* const queue = target->payload.battleActor;
+                        const std::int32_t current = queue->castPlayIndexFC4;
+                        if (queue->caster1070 != parent || queue->busyFD8 == 0 || current > queue->castListIndexFC8
+                            || queue->castListCA4[current] != BattleAction_Idle) {
+                            continue;
+                        }
+                        // 自身目标只有一次待机，异位目标在第二次待机后接调速动作。
+                        if (queue->battlePosition18 == payload->casterPosition6C
+                            || (current < queue->castListIndexFC8 && queue->castListCA4[current + 1] == BattleAction_SetSpeedFromEffect)) {
+                            AdvanceBattleCastState_439340(target);
+                            resumed = true;
+                        }
+                    }
+                    if (resumed) {
+                        payload->waitCountAC = 0;
+                        return 0;
+                    }
+                }
                 for (std::size_t slot = 0; slot < parent->ownerSession->WorldScene().battle.allEntries.size(); ++slot) {
                     if (parent->ownerSession->WorldScene().battle.allEntries[slot] != nullptr
                         && (payload->entryMaskA8 & (1u << slot)) != 0) {

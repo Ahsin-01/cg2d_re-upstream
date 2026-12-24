@@ -3389,13 +3389,18 @@ void UpdateBattleAction215_4133D0(YobiAction* const action)
 void UpdateBattleAction216_413400(YobiAction* const action)
 {
     auto* const payload = action->payload.battleActor;
+    const bool wind = payload->castSkill103C == BattleSkill_MonWind;
     action->characterAction = CharacterAnimation_Cast;
     if (payload->effectPlaybackState1024 == BattleEffectPlayback_Idle) {
         action->battleCastEffect10 = NewBattleEffect_41CD00(action, 0, {.yValue = 0}, BattleEffectType_SpellCasting, 0, 1);
         payload->valueFF0 = 0;
     }
     const std::int32_t event = action->frameEvent;
-    if (event >= 10000 && event < 20000) {
+    const bool triggered = event >= 10000 && event < 20000;
+    // 有触发帧仍先发招再播放。突风动画缺触发帧时，终帧接手尚未派发的目标。
+    bool stopped = !triggered
+        && PlayFrame_517DA0(action, AnimationPlayback_StopAtEnd) == AnimationFrameResult_StoppedOrUnavailable;
+    if (triggered || (wind && stopped)) {
         YobiAction* const effect = action->battleCastEffect10;
         if (effect != nullptr) {
             static_cast<void>(MarkDeath(effect));
@@ -3405,23 +3410,45 @@ void UpdateBattleAction216_413400(YobiAction* const action)
                 if (position == 255) {
                     break;
                 }
-                static_cast<void>(SeedBattleRandom_4065A0(action, position + payload->battlePosition18));
-                if (payload->castSkill103C == BattleSkill_MonWind) {
-                    static_cast<void>(NewBattleEffect_41CD00(action, 0, {.yValue = 0}, BattleEffectType_SkillImpact, 0, 0));
+                if (wind) {
+                    YobiAction* const target = action->ownerSession->WorldScene().battle.allEntries[position];
+                    if (target == nullptr || target->payload.battleActor->caster1070 != payload->caster1070
+                        || target->payload.battleActor->busyFD8 == 0) {
+                        static_cast<void>(AdvanceBattleEffect_439470(action));
+                        continue;
+                    }
                 }
+                static_cast<void>(SeedBattleRandom_4065A0(action, position + payload->battlePosition18));
+                YobiAction* const carrying = wind
+                    ? NewBattleEffect_41CD00(action, 0, {.yValue = 0}, BattleEffectType_SkillImpact, 0, 0)
+                    : nullptr;
                 const std::int32_t currentIndex = payload->effectRunningC9C;
                 const std::int32_t ownPosition = payload->battlePosition18;
                 const std::int32_t currentPosition = payload->effects1C[currentIndex].position;
                 if (ownPosition != currentPosition) {
-                    AdvanceBattleCastState_439340(action->ownerSession->WorldScene().battle.allEntries[currentPosition]);
+                    YobiAction* const target = action->ownerSession->WorldScene().battle.allEntries[currentPosition];
+                    AdvanceBattleCastState_439340(target);
+                    if (wind && carrying == nullptr) {
+                        // 异位目标的第二次待机由风出界释放。创建失败时直接接续调速及回位／退场。
+                        AdvanceBattleCastState_439340(target);
+                    }
+                } else if (wind && carrying == nullptr) {
+                    // 自身仍在施法，保留收势，用可自行推进的站立动作替换其后的等待。
+                    const std::int32_t wait = payload->castPlayIndexFC4 + 2;
+                    if (wait <= payload->castListIndexFC8 && payload->castListCA4[wait] == BattleAction_Idle) {
+                        payload->castListCA4[wait] = BattleAction_SetIdlePose;
+                    }
                 }
                 static_cast<void>(AdvanceBattleEffect_439470(action));
             }
             static_cast<void>(AdvanceBattleEffect_439470(action));
         }
-        action->frameEvent = 0;
     }
-    if (PlayFrame_517DA0(action, AnimationPlayback_StopAtEnd) == AnimationFrameResult_StoppedOrUnavailable) {
+    if (triggered) {
+        action->frameEvent = 0;
+        stopped = PlayFrame_517DA0(action, AnimationPlayback_StopAtEnd) == AnimationFrameResult_StoppedOrUnavailable;
+    }
+    if (stopped) {
         YobiAction* const effect = action->battleCastEffect10;
         if (effect != nullptr) {
             static_cast<void>(MarkDeath(effect));

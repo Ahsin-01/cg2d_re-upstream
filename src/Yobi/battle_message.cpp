@@ -849,7 +849,30 @@ void ScanBattleMParticipants_439B30(
         }
         case BattlePreviewSkillLayout::DirectValues:
             readSource();
-            scanTargets(1, false);
+            if (skill != BattleSkill_MonWind) {
+                scanTargets(1, false);
+                break;
+            }
+            for (;;) {
+                const std::int32_t target = readPosition();
+                if (target == 255) {
+                    break;
+                }
+                ++participants[target];
+                const auto flags = static_cast<std::uint32_t>(TakeBattleMPreviewInteger_439600(battle));
+                // 玩家退场的动作52还会启动宠物离场，即使服务端没有单列宠物命中。
+                if ((flags & BattleResultFlag_Success) == 0 || target == battle.currentPosition
+                    || (flags & BattleResultFlag_Avoidance) != 0 || (flags & BattleResultMask_FlashDodgeOrRebirthGuard) != 0) {
+                    continue;
+                }
+                const YobiAction* const actor = battle.allEntries[target];
+                if (actor != nullptr && (actor->payload.battleActor->flagsFDC & BattleActorFlag_Player) != 0) {
+                    const std::int32_t pet = cg::world::GetBattlePetPosition_405B40(target);
+                    if (battle.allEntries[pet] != nullptr) {
+                        ++participants[pet];
+                    }
+                }
+            }
             break;
         case BattlePreviewSkillLayout::Team: {
             skip(1);
