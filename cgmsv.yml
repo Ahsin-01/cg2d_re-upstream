@@ -1,5 +1,27 @@
-# 游戏区跟随所在显示器的 DPI 缩放。默认开启，关闭后按原始像素显示；重启生效。
-DpiScaling: true
+# /sz:0 选择第一项。未指定时使用绘图设定中保存的档位，首次启动选第一项。菜单更改重启生效。
+# Width、Height 为游戏逻辑尺寸。DPI 省略、为 null 或 <= 0 时跟随显示器，96 为原像素，144 为 150%。
+Resolution:
+  - Name: "640*480"
+    Width: 640
+    Height: 480
+    DPI: 0
+  - Name: "800*600"
+    Width: 800
+    Height: 600
+    DPI: 0
+  - Name: "960*720"
+    Width: 960
+    Height: 720
+    DPI: 0
+  - Name: "1280*720"
+    Width: 1280
+    Height: 720
+    DPI: 0
+  - Name: "1920*1080"
+    Width: 1920
+    Height: 1080
+    DPI: 0
+
 # DPI 放大时使用 Anime4K DoG 2×，关闭则使用 PixelArt。重启生效。
 Anime4K: true
 
@@ -7,7 +29,7 @@ Anime4K: true
 # 路径相对客户端工作目录，不自动添加 bin 目录。数据文件与对应的 Info 索引文件成对填写，不用的填 ""。
 # Graphic / GraphicInfo：图形数据与索引。Anime / AnimeInfo：动画数据与索引。
 # Coordinate / CoordinateInfo：动画坐标数据与索引。留空沿用前组，所有组共享最后成功加载的坐标文件。
-# Filter 使用缩放前的逻辑宽 w、高 h（像素）。支持 >、>=、<、<=，多个条件用小写 and 连接。
+# Filter 只在启动时使用缩放前的逻辑宽 w、高 h（像素）。支持 >、>=、<、<=，多个条件用小写 and 连接。
 # 省略或留空时启用该组；条件不满足时跳过整组，保留原组号。表达式有误会导致配置加载失败。
 BinLoader:
   - Name: "[BASE]"

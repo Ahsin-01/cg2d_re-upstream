@@ -44,12 +44,14 @@ struct LaunchPacket {
     std::uint64_t nonce;
     volatile LONG received;
     wchar_t arguments[kLaunchArgumentCapacity];
+    DWORD restartParentId; // 普通启动为零，重启时等待旧进程完成存档与资源释放。
 };
 
 // 同EXE两侧各自拥有继承后的句柄/视图；失败也清理参数正文。
 struct LaunchHandoff final {
     HANDLE mapping = nullptr;
     HANDLE ready = nullptr;
+    HANDLE restartParent = nullptr;
     LaunchPacket* packet = nullptr;
     std::vector<std::uint8_t> attributeStorage;
     LPPROC_THREAD_ATTRIBUTE_LIST attributes = nullptr;
@@ -72,6 +74,7 @@ struct LaunchHandoff final {
             UnmapViewOfFile(packet);
         }
         if (ready != nullptr) CloseHandle(ready);
+        if (restartParent != nullptr) CloseHandle(restartParent);
         if (mapping != nullptr) CloseHandle(mapping);
     }
 };
@@ -93,6 +96,8 @@ static bool ParseLaunchToken(const std::wstring_view token, std::array<std::uint
     return words[0] != 0 && words[1] != 0 && words[0] != words[1]
         && words[0] != UINT64_MAX && words[1] != UINT64_MAX;
 }
+
+static LaunchResult SendLaunchCommandLine(const wchar_t* arguments, int showCommand, bool restarting);
 
 static LaunchResult PrepareLaunchCommandLine(const wchar_t* const arguments, const int showCommand)
 {
@@ -118,17 +123,27 @@ static LaunchResult PrepareLaunchCommandLine(const wchar_t* const arguments, con
             handoff.mapping, FILE_MAP_WRITE, 0, 0, sizeof(LaunchPacket)));
         if (handoff.packet == nullptr) return LaunchResult::Failed;
         const auto& packet = *handoff.packet;
-        if (packet.magic != 0x314D534Eu || packet.version != 1
+        if (packet.magic != 0x314D534Eu || packet.version != 2
             || packet.receiverId != GetCurrentProcessId() || packet.nonce != words[2]
             || packet.received != 0 || packet.argumentLength >= kLaunchArgumentCapacity
             || packet.arguments[packet.argumentLength] != L'\0'
             || std::wmemchr(packet.arguments, L'\0', packet.argumentLength) != nullptr) {
             return LaunchResult::Failed;
         }
+        if (packet.restartParentId != 0) {
+            if (packet.restartParentId == GetCurrentProcessId()) return LaunchResult::Failed;
+            handoff.restartParent = OpenProcess(SYNCHRONIZE, FALSE, packet.restartParentId);
+            if (!handoff.restartParent) return LaunchResult::Failed;
+        }
         gCommandLine.assign(packet.arguments, packet.argumentLength);
         SecureZeroMemory(handoff.packet->arguments, sizeof(handoff.packet->arguments));
         InterlockedExchange(&handoff.packet->received, 1);
-        return SetEvent(handoff.ready) ? LaunchResult::RunClient : LaunchResult::Failed;
+        if (!SetEvent(handoff.ready)) return LaunchResult::Failed;
+        // 必须先应答，旧客户端收到应答才会离开主循环。
+        if (handoff.restartParent && WaitForSingleObject(handoff.restartParent, INFINITE) != WAIT_OBJECT_0) {
+            return LaunchResult::Failed;
+        }
+        return LaunchResult::RunClient;
     }
 
     // 仅显式调试参数直启；凭据或其他参数正文中的同名子串不绕过交接。
@@ -150,6 +165,11 @@ static LaunchResult PrepareLaunchCommandLine(const wchar_t* const arguments, con
         }
     }
 
+    return SendLaunchCommandLine(arguments, showCommand, false);
+}
+
+static LaunchResult SendLaunchCommandLine(const wchar_t* const arguments, const int showCommand, const bool restarting)
+{
     const std::size_t length = std::wcslen(arguments);
     if (length >= kLaunchArgumentCapacity) return LaunchResult::Failed;
     std::wstring executable(MAX_PATH, L'\0');
@@ -173,7 +193,8 @@ static LaunchResult PrepareLaunchCommandLine(const wchar_t* const arguments, con
     if (handoff.packet == nullptr) return LaunchResult::Failed;
     SecureZeroMemory(handoff.packet, sizeof(LaunchPacket));
     handoff.packet->magic = 0x314D534Eu;
-    handoff.packet->version = 1;
+    handoff.packet->version = 2;
+    handoff.packet->restartParentId = restarting ? GetCurrentProcessId() : 0;
     handoff.packet->argumentLength = static_cast<DWORD>(length);
     if (BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&handoff.packet->nonce),
         static_cast<ULONG>(sizeof(handoff.packet->nonce)), BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) {
@@ -215,6 +236,15 @@ static LaunchResult PrepareLaunchCommandLine(const wchar_t* const arguments, con
     const DWORD result = WaitForMultipleObjects(2, completion, FALSE, INFINITE);
     return result == WAIT_OBJECT_0 && InterlockedCompareExchange(&handoff.packet->received, 1, 1) == 1
         ? LaunchResult::SenderComplete : LaunchResult::Failed;
+}
+
+bool LaunchReplacementClient(const wchar_t* const arguments) noexcept
+{
+    try {
+        return SendLaunchCommandLine(arguments, SW_SHOWNORMAL, true) == LaunchResult::SenderComplete;
+    } catch (...) {
+        return false;
+    }
 }
 
 // 借用已连接的控制台；只释放本次AllocConsole成功创建的实例。

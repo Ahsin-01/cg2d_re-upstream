@@ -2,6 +2,7 @@
 #include "cg/session/ClientSession.hpp"
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/platform/CommandOptions.hpp"
+#include "cg/platform/WindowResolution.hpp"
 #include "cg/core/m_log.hpp"
 
 #include "cg/scene/login/LoginScene.hpp"
@@ -25,6 +26,10 @@
 #include <string>
 #include <string_view>
 #include <limits>
+#include <filesystem>
+#include <iterator>
+#include <optional>
+#include <utility>
 
 #include "cg/core/vm.h"
 
@@ -73,6 +78,18 @@ struct AutoLoginArgument {
     std::wstring_view value; // 借用本次扫描的命令行；消费移动正文后不得继续使用。
 };
 
+static std::size_t ArgumentEnd(const std::wstring_view commandLine, std::size_t cursor) noexcept
+{
+    bool quoted = false;
+    while (cursor < commandLine.size()) {
+        const wchar_t character = commandLine[cursor];
+        if (!quoted && (character == L' ' || character == L'\t')) break;
+        if (character == L'"') quoted = !quoted;
+        ++cursor;
+    }
+    return cursor;
+}
+
 // NSM01：只识别独立登录参数；其他参数的引号正文不会被扫描成新会话。
 static bool NextAutoLoginArgument(
     const std::wstring_view commandLine, std::size_t& cursor, AutoLoginArgument& argument) noexcept
@@ -117,14 +134,7 @@ static bool NextAutoLoginArgument(
             argument = {group, field, begin, cursor, commandLine.substr(valueBegin, valueEnd - valueBegin)};
             return true;
         }
-        bool quoted = false;
-        cursor = begin;
-        while (cursor < commandLine.size()) {
-            const wchar_t character = commandLine[cursor];
-            if (!quoted && (character == L' ' || character == L'\t')) break;
-            if (character == L'"') quoted = !quoted;
-            ++cursor;
-        }
+        cursor = ArgumentEnd(commandLine, begin);
     }
     cursor = commandLine.size();
     return false;
@@ -229,25 +239,134 @@ bool ConsumeAutoLoginCharacterSlot(network::CgConnection& connection, const std:
     return ret;
 }
 
-static void ParseWindowSizeOptions(const wchar_t* const commandLine)
+static std::vector<WindowResolution> gResolutions;
+static std::size_t gSelectedResolution = 0;
+static bool gResolutionRestartPending = false;
+
+static std::optional<std::size_t> ResolutionIndex(const std::wstring_view value) noexcept
 {
-    int width = 0;
-    int height = 0;
-    const wchar_t* option = std::wcsstr(commandLine, L"/width:");
-    if (option == nullptr) {
-        option = std::wcsstr(commandLine, L"/w:");
+    if (value.empty()) return std::nullopt;
+    std::size_t index = 0;
+    for (const wchar_t ch : value) {
+        if (ch < L'0' || ch > L'9') return std::nullopt;
+        const auto digit = static_cast<std::size_t>(ch - L'0');
+        if (index > (std::numeric_limits<std::size_t>::max() - digit) / 10) return std::nullopt;
+        index = index * 10 + digit;
     }
-    if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &width) == 1) {
-        gWindowWidth = width;
+    if (index >= gResolutions.size()) return std::nullopt;
+    return index;
+}
+
+static std::filesystem::path DisplayPreferencesPath()
+{
+    return std::filesystem::absolute(std::filesystem::path(gDataPath) / L"display.ini");
+}
+
+static std::wstring_view UnquoteOption(const std::wstring_view option) noexcept
+{
+    if (option.size() >= 2 && option.front() == L'"' && option.back() == L'"') {
+        return option.substr(1, option.size() - 2);
     }
-    option = std::wcsstr(commandLine, L"/height:");
-    if (option == nullptr) {
-        option = std::wcsstr(commandLine, L"/h:");
+    return option;
+}
+
+static std::size_t StartupResolutionIndex(const std::wstring_view commandLine)
+{
+    for (std::size_t cursor = 0; cursor < commandLine.size();) {
+        const auto begin = commandLine.find_first_not_of(L" \t", cursor);
+        if (begin == commandLine.npos) break;
+        cursor = ArgumentEnd(commandLine, begin);
+        const auto option = UnquoteOption(commandLine.substr(begin, cursor - begin));
+        if (!option.starts_with(L"/sz:")) continue;
+        if (const auto index = ResolutionIndex(option.substr(4))) return *index;
+        m_log_iw(L"/sz 档位无效，沿用已保存的分辨率。\n");
+        break;
     }
-    if (option != nullptr && std::swscanf(std::wcschr(option, L':') + 1, L"%d", &height) == 1) {
-        gWindowHeight = height;
+    try {
+        wchar_t saved[32] {};
+        const auto count = GetPrivateProfileStringW(L"Display", L"Resolution", L"", saved,
+            static_cast<DWORD>(std::size(saved)), DisplayPreferencesPath().c_str());
+        if (count < std::size(saved) - 1) return ResolutionIndex(saved).value_or(0);
+    } catch (const std::filesystem::filesystem_error&) {
+        m_log_iw(L"无法读取分辨率设置，使用第一档。\n");
     }
-    m_log_iw(L"%d %d\n", width, height);
+    return 0;
+}
+
+void InitializeWindowResolutions(std::vector<WindowResolution> resolutions)
+{
+    gResolutions = std::move(resolutions);
+    gSelectedResolution = StartupResolutionIndex(gCommandLine);
+    const auto& selected = SelectedResolution();
+    gWindowWidth = selected.width;
+    gWindowHeight = selected.height;
+    gGameDpi = static_cast<std::uint32_t>(selected.dpi);
+}
+
+const WindowResolution& SelectedResolution() noexcept
+{
+    return gResolutions[gSelectedResolution];
+}
+
+bool SelectAdjacentResolution(const bool previous)
+{
+    if (previous ? gSelectedResolution == 0 : gSelectedResolution + 1 >= gResolutions.size()) return false;
+    const auto next = previous ? gSelectedResolution - 1 : gSelectedResolution + 1;
+    try {
+        const auto path = DisplayPreferencesPath();
+        std::filesystem::create_directories(path.parent_path());
+        const auto value = std::to_wstring(next);
+        if (WritePrivateProfileStringW(L"Display", L"Resolution", value.c_str(), path.c_str())) {
+            gSelectedResolution = next;
+            gResolutionRestartPending = true;
+            return true;
+        }
+        m_log_iw(L"分辨率保存失败，错误 %lu。\n", GetLastError());
+    } catch (const std::filesystem::filesystem_error& error) {
+        m_log_iw(L"分辨率保存失败，错误 %d。\n", error.code().value());
+    }
+    ShowWideMessage(L"无法保存分辨率，请检查数据目录的写入权限。", L"绘图设定", MB_OK | MB_ICONERROR);
+    return false;
+}
+
+static std::wstring RestartArguments(const std::wstring_view commandLine)
+{
+    // 会话创建失败时可能仍有未消费的登录组，连同带空格的值整体跳过。
+    std::wstring arguments;
+    const auto appendOptions = [&](const std::wstring_view part) {
+        for (std::size_t cursor = 0; cursor < part.size();) {
+            const auto begin = part.find_first_not_of(L" \t", cursor);
+            if (begin == part.npos) break;
+            cursor = ArgumentEnd(part, begin);
+            const auto option = part.substr(begin, cursor - begin);
+            if (UnquoteOption(option).starts_with(L"/sz:")) continue;
+            if (!arguments.empty()) arguments.push_back(L' ');
+            arguments.append(option);
+        }
+    };
+    std::size_t cursor = 0;
+    std::size_t begin = 0;
+    AutoLoginArgument login {};
+    while (NextAutoLoginArgument(commandLine, cursor, login)) {
+        appendOptions(commandLine.substr(begin, login.begin - begin));
+        begin = login.end;
+    }
+    appendOptions(commandLine.substr(begin));
+    return arguments;
+}
+
+bool ProcessResolutionRestart()
+{
+    if (!std::exchange(gResolutionRestartPending, false)) return false;
+    const auto question = L"已保存分辨率「" + SelectedResolution().name
+        + L"」。是否立即重启？\n重启将关闭当前客户端的所有会话，需要重新登录。";
+    if (ShowWideMessage(question, L"绘图设定", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
+        return false;
+    }
+    const auto arguments = RestartArguments(gCommandLine);
+    if (LaunchReplacementClient(arguments.c_str())) return true;
+    ShowWideMessage(L"无法立即重启。已保存的分辨率将在下次启动时生效。", L"绘图设定", MB_OK | MB_ICONERROR);
+    return false;
 }
 
 // 原 ParseCmdOpt@0x465F00；原参数见 doc/cg2d_command_options.md，A08扩展见ALM01 SPEC。
@@ -314,8 +433,7 @@ int ParseCommandOptions(network::CgConnection& connection)
     }
     connection.Owner().WorldScene().sceneType = 1;
     ConsumeAutoLoginCommandLine(connection, 0);
-    // BinLoader 在创建窗口前按同一份启动尺寸选择资源组。
-    ParseWindowSizeOptions(gCommandLine.c_str());
+    // /sz 需等 cgmsv.yml 的 Resolution 列表就绪后再解析。
     VM_LIGHT_END
     return 0;
 }

@@ -568,14 +568,14 @@ static void ChangeTabPage(HWND window, const bool forward)
 
 UINT SessionGameDpi(HWND window) noexcept
 {
-    return gDpiScaling ? session_window_detail::WindowDpi(window) : USER_DEFAULT_SCREEN_DPI;
+    return gGameDpi ? gGameDpi : session_window_detail::WindowDpi(window);
 }
 
 SIZE SessionGameSize(const UINT windowDpi) noexcept
 {
-    if (!gDpiScaling) return {gWindowWidth, gWindowHeight};
-    return {session_window_detail::Scale(gWindowWidth, windowDpi),
-            session_window_detail::Scale(gWindowHeight, windowDpi)};
+    const UINT dpi = gGameDpi ? gGameDpi : windowDpi;
+    return {session_window_detail::Scale(gWindowWidth, dpi),
+            session_window_detail::Scale(gWindowHeight, dpi)};
 }
 
 static void ApplyWindowDpi(HWND window, const UINT dpi, const RECT* suggested)

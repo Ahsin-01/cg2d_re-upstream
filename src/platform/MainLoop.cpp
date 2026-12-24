@@ -17,6 +17,7 @@
 #include "cg/platform/MainLoop.hpp"
 #include "cg/platform/Startup.hpp"
 #include "cg/platform/CommandOptions.hpp"
+#include "cg/platform/WindowResolution.hpp"
 #include "cg/render/GraphicPendingQueue.hpp"
 #include "cg/render/SurfaceState.hpp"
 #include "cg/render/TextPendingQueue.hpp"
@@ -280,7 +281,7 @@ int MainLoop(session::ClientSession& initialSession)
             ShutdownClient_457A40();
             return 0;
         }
-        if (!ProcessSessionWindowCommands()) {
+        if (ProcessResolutionRestart() || !ProcessSessionWindowCommands()) {
             ShutdownClient_457A40();
             DestroyWindow(reinterpret_cast<HWND>(gLegacyWindow));
             return 0;

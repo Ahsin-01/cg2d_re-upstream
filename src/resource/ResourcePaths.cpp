@@ -5,6 +5,7 @@
 #include "cg/render/Font.hpp"
 #include "cg/render/Palette.hpp"
 #include "cg/platform/Startup.hpp"
+#include "cg/platform/WindowResolution.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/scene/login/LoginScene.hpp"
 #include "cg/text/Encoding.hpp"
@@ -22,6 +23,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
+#include <vector>
 #include <cstring>
 #include <cstdio> // 原CRT：0x0053B1D0、0x0053B2F1、0x0053BCCD、0x0053C680；直接沿MSVC文件流。 // 原格式化／扫描接口：0x0053B304；直接沿MSVC CRT。
 
@@ -242,14 +245,44 @@ wchar_t* gAnimeInfoPaths[BinLoaderMaxGroups] {}; // 原全局：0x0062D150。
 wchar_t* gCoordinatePaths[BinLoaderMaxGroups] {}; // 原全局：0x0062B5C0。
 wchar_t* gCoordinateInfoPaths[BinLoaderMaxGroups] {}; // 原全局：0x0062D12C。
 
+static std::vector<platform::WindowResolution> ReadResolutions(const YAML::Node& config)
+{
+    const auto entries = config["Resolution"];
+    if (!entries.IsDefined()) {
+        const auto scaling = config["DpiScaling"];
+        const bool followMonitor = !scaling.IsDefined() || scaling.as<bool>();
+        return {{L"640*480", 640, 480, followMonitor ? 0 : 96}};
+    }
+    if (!entries.IsSequence() || entries.size() == 0) {
+        throw std::runtime_error("Resolution requires a non-empty list.");
+    }
+    std::vector<platform::WindowResolution> result;
+    result.reserve(entries.size());
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const YAML::Node entry = entries[i];
+        const int width = entry["Width"].as<int>();
+        const int height = entry["Height"].as<int>();
+        if (width <= 0 || height <= 0 || width > INT16_MAX || height > INT16_MAX) {
+            throw std::runtime_error("Resolution[" + std::to_string(i) + "]: invalid Width or Height.");
+        }
+        const auto dpiNode = entry["DPI"];
+        const int dpi = !dpiNode.IsDefined() || dpiNode.IsNull() ? 0 : dpiNode.as<int>();
+        const auto label = entry["Name"];
+        auto name = !label.IsDefined() || label.IsNull()
+            ? std::wstring{} : text::FromUtf8Wide(label.as<std::string>());
+        if (name.empty()) name = std::to_wstring(width) + L"*" + std::to_wstring(height);
+        result.push_back({std::move(name), width, height, dpi > 0 ? dpi : 0});
+    }
+    return result;
+}
+
 // 原函数：0x00456050。
 int BuildResourcePaths()
 {
     try {
         VM_HARD2_START
         const YAML::Node config = YAML::LoadFile("cgmsv.yml");
-        const YAML::Node dpiScaling = config["DpiScaling"];
-        platform::gDpiScaling = !dpiScaling.IsDefined() || dpiScaling.as<bool>();
+        platform::InitializeWindowResolutions(ReadResolutions(config));
         const YAML::Node anime4K = config["Anime4K"];
         platform::gAnime4K = !anime4K.IsDefined() || anime4K.as<bool>();
         const YAML::Node sets = config["BinLoader"];
