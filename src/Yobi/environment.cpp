@@ -4,6 +4,7 @@
 #include "cg/resource/GraphicInfo.hpp"
 #include "cg/audio/LegacyAudio.hpp"
 #include "cg/platform/MainLoop.hpp"
+#include "cg/platform/Startup.hpp"
 #include "cg/world/SceneState.hpp"
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "cg/session/ClientSession.hpp"
@@ -676,8 +677,8 @@ static void UpdateTimedMapBackgroundEffect_4483A0(YobiAction* const action)
             }
         }
     }
-    for (std::int32_t y = 0; y < 480; y += 48) {
-        for (std::int32_t x = 0; x < 640; x += 64) {
+    for (std::int32_t y = 0; y < platform::gWindowHeight; y += 48) {
+        for (std::int32_t x = 0; x < platform::gWindowWidth; x += 64) {
             static_cast<void>(render::DrawGraphic3_520970(
                 x, y, 0, 14648, 0, 1, 0, &action->drawMode));
         }
@@ -763,17 +764,17 @@ static void UpdateDriftingSceneEffect_449400(YobiAction* const action)
     }
     switch (action->imageNo & 3) {
     case SceneDriftVariant_FromPositiveWorldX:
-        if (action->x < -150 || action->y > 630) {
+        if (action->x < -150 || action->y > platform::gWindowHeight + 150) {
             MarkDeath(action);
         }
         break;
     case SceneDriftVariant_FromNegativeWorldX:
-        if (action->x > 790 || action->y < -150) {
+        if (action->x > platform::gWindowWidth + 150 || action->y < -150) {
             MarkDeath(action);
         }
         break;
     case SceneDriftVariant_FromNegativeWorldY:
-        if (action->x > 790 || action->y > 630) {
+        if (action->x > platform::gWindowWidth + 150 || action->y > platform::gWindowHeight + 150) {
             MarkDeath(action);
         }
         break;
@@ -867,8 +868,21 @@ void UpdateMapEnvironmentEffects_449160(session::ClientSession& session)
     }
     const auto counter = static_cast<std::uint8_t>(session.Yobi().mapEffectSpawnCounter + 1);
     session.Yobi().mapEffectSpawnCounter = counter;
-    if ((counter & 0x3Fu) != 0) {
-        return;
+    // 46CE30 的逆投影给出每个世界轴的半跨度 W/2 + 2H/3。用六倍值累计，
+    // 使单改宽或高时漂移线的世界长度和每帧发射机会按相同比例变化。
+    constexpr std::int32_t baseExtent = 3 * 640 + 4 * 480;
+    const std::int32_t extent = 3 * platform::gWindowWidth + 4 * platform::gWindowHeight;
+    if (extent == baseExtent) {
+        if ((counter & 0x3Fu) != 0) {
+            return;
+        }
+    } else {
+        auto& remainder = session.Yobi().driftSpawnRemainder;
+        remainder += extent;
+        if (remainder < 64 * baseExtent) {
+            return;
+        }
+        remainder -= 64 * baseExtent;
     }
     YobiAction* const action = NewYobiAction_404AE0(session, 3, 0);
     if (action == nullptr) {
@@ -882,19 +896,21 @@ void UpdateMapEnvironmentEffects_449160(session::ClientSession& session)
         ? platform::RandomRange_46FAF0(detail::SceneDriftVariant_FromPositiveWorldX, detail::SceneDriftVariant_FromNegativeWorldX) : platform::RandomRange_46FAF0(detail::SceneDriftVariant_FromNegativeWorldY, detail::SceneDriftVariant_FromPositiveWorldY);
     const std::int32_t speed = platform::RandomRange_46FAF0(0, 200);
     action->motionMagnitude54 = static_cast<float>(static_cast<double>(speed) * 0.01F + 2.0F);
-    const std::int32_t offset = platform::RandomRange_46FAF0(0, 2048) - 1024;
+    const std::int32_t halfSpan = 1024 * extent / baseExtent;
+    const std::int32_t offset = platform::RandomRange_46FAF0(0, 2 * halfSpan) - halfSpan;
+    const double distance = 550.0 * extent / baseExtent;
     switch (action->imageNo & 3) {
     case detail::SceneDriftVariant_FromPositiveWorldX:
         action->angle50 = static_cast<float>(platform::RandomRange_46FAF0(0, 40) + 213);
         action->worldX = static_cast<float>(
-            session.WorldScene().player->action->worldX + 550.0);
+            session.WorldScene().player->action->worldX + distance);
         action->worldY = static_cast<float>(
             static_cast<double>(offset) + session.WorldScene().player->action->worldY);
         break;
     case detail::SceneDriftVariant_FromNegativeWorldX:
         action->angle50 = static_cast<float>(platform::RandomRange_46FAF0(0, 40) + 33);
         action->worldX = static_cast<float>(
-            session.WorldScene().player->action->worldX - 400.0 - 150.0F);
+            session.WorldScene().player->action->worldX - distance);
         action->worldY = static_cast<float>(
             static_cast<double>(offset) + session.WorldScene().player->action->worldY);
         break;
@@ -903,14 +919,14 @@ void UpdateMapEnvironmentEffects_449160(session::ClientSession& session)
         action->worldX = static_cast<float>(
             static_cast<double>(offset) + session.WorldScene().player->action->worldX);
         action->worldY = static_cast<float>(
-            session.WorldScene().player->action->worldY - 400.0 - 150.0F);
+            session.WorldScene().player->action->worldY - distance);
         break;
     case detail::SceneDriftVariant_FromPositiveWorldY:
         action->angle50 = static_cast<float>(platform::RandomRange_46FAF0(0, 40) + 287);
         action->worldX = static_cast<float>(
             static_cast<double>(offset) + session.WorldScene().player->action->worldX);
         action->worldY = static_cast<float>(
-            session.WorldScene().player->action->worldY + 550.0);
+            session.WorldScene().player->action->worldY + distance);
         break;
     }
 }

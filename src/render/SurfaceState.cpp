@@ -275,9 +275,9 @@ std::int32_t DrawMapEffects32_452840(session::ClientSession& session)
     const world::MapEffectRecord* record = session.WorldScene().mapEffects.active;
     while (record != nullptr) {
         const std::int32_t x = record->x;
-        if (x >= 0 && x < 636) {
+        if (x >= 0 && x < back->w - 4) {
             const std::int32_t y = record->y;
-            if (y >= 0 && y < 468) {
+            if (y >= 0 && y < back->h - 12) {
                 std::uint32_t* const point = pixels + y * pitch + x;
                 const std::uint16_t kind = record->kind;
                 switch (kind) {
@@ -320,6 +320,9 @@ std::int32_t DrawMapEffects32_452840(session::ClientSession& session)
                     break;
                 }
                 case 3:
+                    if (record->variant <= 1 && (x == 0 || y == 0)) {
+                        break; // 两种中心图案还会向左、向上写一像素。
+                    }
                     switch (record->variant) {
                     case 0:
                         point[-pitch - 1] = gPaletteAutoMap[8];
@@ -398,10 +401,10 @@ std::int32_t DrawMapEffects32_452840(session::ClientSession& session)
                             if (width > 0) {
                                 do {
                                     const std::int32_t localX = record->value20 + column;
-                                    if (localX >= 0 && localX < GetCpuSurfaceWidth()) {
+                                    if (localX >= 0 && localX < back->w - x) {
                                         const std::int32_t localY = record->value24 + row;
-                                        if (localY >= 0 && localY < GetCpuSurfaceHeight()) {
-                                            // 原目标基址已带记录原点；门禁只检查局部坐标。
+                                        if (localY >= 0 && localY < back->h - y) {
+                                            // point 已含记录原点，按原点右下方的剩余尺寸裁剪。
                                             point[localY * pitch + localX] = color;
                                         }
                                     }
