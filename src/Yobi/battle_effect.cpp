@@ -982,9 +982,9 @@ YobiAction* NewBattleEffect_41CD00(
     return action;
 }
 
-// BSTL01：会话共用相位在15和0反向。按列铺满窗口，每格重读相位，返回末次绘制结果。
+// BSTL01：会话共用相位在15和0反向。按列铺满窗口，每格重读相位。
 // 原函数：0x0041E890。
-std::int32_t DrawBattleTiledEffect_41E890(session::ClientSession& session, const std::int32_t type)
+void DrawBattleTiledEffect_41E890(session::ClientSession& session, const std::int32_t type)
 {
     if (session.Yobi().battleTiledEffectReverse == 0) {
         const std::int32_t phase = session.Yobi().battleTiledEffectPhase + 1;
@@ -1000,14 +1000,12 @@ std::int32_t DrawBattleTiledEffect_41E890(session::ClientSession& session, const
         }
     }
     const std::int32_t row = type * 16;
-    std::int32_t result;
     for (std::int32_t x = 0; x < platform::gWindowWidth; x += 64) {
         for (std::int32_t y = 0; y < platform::gWindowHeight; y += 48) {
             const std::int32_t image = kBattleTiledEffectImages553A74[row + session.Yobi().battleTiledEffectPhase];
-            result = cg::render::DrawGraphic(x + 32, y + 24, 3, image, 0, nullptr);
+            static_cast<void>(cg::render::DrawGraphic(x + 32, y + 24, 3, image, 0, nullptr));
         }
     }
-    return result;
 }
 
 // 原函数：0x0041E920。
