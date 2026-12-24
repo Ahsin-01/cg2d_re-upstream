@@ -3585,42 +3585,7 @@ void ParseBattleC_438550(session::ClientSession& session)
                 }
                 const std::int8_t type = payload->rebirthEffectType1080;
                 if (type >= 1 && type <= 4) {
-                    {
-                        const std::int32_t image = detail::kRebirthPersistentImages4113EB[type - 1][0];
-                        if (image != 0) {
-                            YobiAction* const effect = detail::NewBattleOffsetFollowEffect_419CF0(actor, 0, 2, image);
-                            payload->rebirthEffect106C = effect;
-                            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-                            payload->rebirthEffect106C->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
-                        }
-                    }
-                    {
-                        const std::int32_t image = detail::kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][1];
-                        if (image != 0) {
-                            YobiAction* const effect = detail::NewBattleOffsetFollowEffect_419CF0(actor, 0, 1, image);
-                            payload->rebirthAuxiliaryEffects1074[0] = effect;
-                            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-                            payload->rebirthAuxiliaryEffects1074[0]->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
-                        }
-                    }
-                    {
-                        const std::int32_t image = detail::kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][2];
-                        if (image != 0) {
-                            YobiAction* const effect = detail::NewBattleOffsetFollowEffect_419CF0(actor, 0, -1, image);
-                            payload->rebirthAuxiliaryEffects1074[1] = effect;
-                            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-                            payload->rebirthAuxiliaryEffects1074[1]->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
-                        }
-                    }
-                    {
-                        const std::int32_t image = detail::kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][3];
-                        if (image != 0) {
-                            YobiAction* const effect = detail::NewBattleOffsetFollowEffect_419CF0(actor, 0, -2, image);
-                            payload->rebirthAuxiliaryEffects1074[2] = effect;
-                            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-                            payload->rebirthAuxiliaryEffects1074[2]->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
-                        }
-                    }
+                    detail::CreateBattleRebirthLayers(actor);
                 }
             }
             payload->flagsFDC |= detail::BattleActorFlag_Rebirth;

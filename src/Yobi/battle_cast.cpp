@@ -1749,8 +1749,10 @@ void UpdateBattleAction110_40E560(YobiAction* const action)
                             const std::int32_t imageNo = platform::RandomRange_46FAF0(0, 2) + 110001;
                             YobiAction* const effect = NewBattleRandomEffect_419FC0(target, imageNo, 0);
                             NewBattleRebirthEffects_4208F0(action, target);
-                            effect->scaleX = 2.0F;
-                            effect->scaleY = 2.0F;
+                            if (effect != nullptr) {
+                                effect->scaleX = 2.0F;
+                                effect->scaleY = 2.0F;
+                            }
                             static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 132, action->x));
                             std::optional<platform::LegacyCryptInt> temporary;
                             temporary.emplace(static_cast<std::int32_t>(0));
@@ -1772,8 +1774,10 @@ void UpdateBattleAction110_40E560(YobiAction* const action)
                             const std::int32_t imageNo = platform::RandomRange_46FAF0(0, 2) + 110001;
                             YobiAction* const effect = NewBattleRandomEffect_419FC0(action, imageNo, 0);
                             NewBattleRebirthEffects_4208F0(action, target);
-                            effect->scaleX = 2.0F;
-                            effect->scaleY = 2.0F;
+                            if (effect != nullptr) {
+                                effect->scaleX = 2.0F;
+                                effect->scaleY = 2.0F;
+                            }
                             static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 132, action->x));
                             std::optional<platform::LegacyCryptInt> temporary;
                             temporary.emplace(static_cast<std::int32_t>(0));
@@ -1977,11 +1981,13 @@ void UpdateBattleAction114_40F0A0(YobiAction* const action)
                 }
             }
             YobiAction* const effect = NewBattleRandomEffect_419FC0(action, namedImage, 0);
-            const double step = 0.1F;
-            effect->scaleX = static_cast<float>(
-                static_cast<double>(payload->castSkillLevel1044 / 10) + effect->scaleX + step);
-            effect->scaleY = static_cast<float>(
-                static_cast<double>(payload->castSkillLevel1044 / 10) + effect->scaleY + step);
+            if (effect != nullptr) {
+                const double step = 0.1F;
+                effect->scaleX = static_cast<float>(
+                    static_cast<double>(payload->castSkillLevel1044 / 10) + effect->scaleX + step);
+                effect->scaleY = static_cast<float>(
+                    static_cast<double>(payload->castSkillLevel1044 / 10) + effect->scaleY + step);
+            }
         }
         const BattleEntryEffectRecord& paired = payload->effects1C[payload->effectRunningC9C];
         const std::int32_t pairPosition = paired.position;
@@ -3260,10 +3266,12 @@ void UpdateBattleAction212_413110(YobiAction* const action)
     auto* const payload = action->payload.battleActor;
     YobiAction* const effect = NewBattleRandomEffect_419FC0(
         action, payload->effects1C[payload->effectRunningC9C].position, 0);
-    const std::int32_t xOffset = payload->effects1C[payload->effectRunningC9C].position3;
-    effect->x += xOffset;
-    const std::int32_t yOffset = payload->effects1C[payload->effectRunningC9C].position4;
-    effect->y += yOffset;
+    if (effect != nullptr) {
+        const std::int32_t xOffset = payload->effects1C[payload->effectRunningC9C].position3;
+        effect->x += xOffset;
+        const std::int32_t yOffset = payload->effects1C[payload->effectRunningC9C].position4;
+        effect->y += yOffset;
+    }
     const std::uint8_t playFlags =
         *reinterpret_cast<const std::uint8_t*>(&payload->flagsFDC);
     if ((playFlags & BattleActorSleepOrStoneMask) == 0) {

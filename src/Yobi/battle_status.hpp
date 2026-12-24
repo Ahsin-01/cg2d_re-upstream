@@ -2,17 +2,14 @@
 
 #include "base.hpp"
 
-#include <array>
 #include <cstdint>
 
 namespace cg::yobi {
 
 namespace detail {
 
-inline constexpr std::array<std::array<std::int32_t, 4>, 4> kRebirthPersistentImages4113EB {{
-    {110426, 110427, 110428, 110429}, {110438, 110439, 110440, 110441},
-    {110450, 110451, 110452, 110453}, {110462, 110463, 110464, 110465},
-}};
+// BC 进场和动作 163 共用同一组四层精灵变身特效。
+void CreateBattleRebirthLayers(YobiAction* action);
 
 // 原函数：0x0040A9E0。
 void UpdateBattleAction26_40A9E0(YobiAction* action); // BHRC01：低WORD门禁，角度持样反转/移动/播放，无计数推进。
