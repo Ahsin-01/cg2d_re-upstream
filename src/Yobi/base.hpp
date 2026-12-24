@@ -105,6 +105,15 @@ struct YobiAction {
     std::int32_t cacheIndex = 0; // 原成员偏移：+0x18。
     std::int32_t deathFlag = 0; // 原成员偏移：+0x1C。
     std::int32_t graphicIndex = 0; // 原成员偏移：+0x20。
+    // 当前已显示帧的来源。frameIndex 已推进到下一帧，同步挂件还可能借用主动作的进度。
+    struct DisplaySource {
+        enum Kind { None, Map, Anime, Direct } kind = None;
+        std::uint32_t number = 0;
+        std::uint32_t frame = 0;
+        std::uint32_t count = 0;
+        std::uint16_t direction = 0;
+        std::uint16_t action = 0;
+    } displaySource;
     std::uint32_t flags = 0; // 原成员偏移：+0x24。
     std::int32_t counter28 = 0; // 原+28，440440退出轨迹的独立计数。
     // 普通phase与数量窗口回调互斥；同一payloadKind不能代替callback家族判定。

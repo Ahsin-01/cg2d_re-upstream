@@ -116,12 +116,12 @@ static constexpr const SceneEffectFrame* const* kFrameGroups554570[] { // 原常
 };
 
 // 与AdvanceSceneEffectTableFrame_449570共用实际帧表，跳转指令不属于图形引用。
-static void RetainDirectFrameGraphics()
+static void RetainDirectFrameGraphics(resource::GraphicInfoTable& table)
 {
     for (const SceneEffectFrame& frame : kFrames554534) {
         if (frame.duration != SceneEffectFrameCommand_Jump
             && frame.duration != SceneEffectFrameCommand_End) {
-            resource::gGraphicInfo.Retain(static_cast<std::uint32_t>(frame.graphic));
+            table.Retain(static_cast<std::uint32_t>(frame.graphic));
         }
     }
 }
@@ -167,8 +167,10 @@ static std::int32_t AdvanceSceneEffectTableFrame_449570(YobiAction* const action
         std::int32_t graphicIndex;
         if (group == SceneEffectFrameGroup_Drift && image == SceneDriftVariant_RippleWithExitVariant0) {
             graphicIndex = frame->graphic;
+            action->displaySource = {YobiAction::DisplaySource::Direct, static_cast<std::uint32_t>(frame->graphic)};
         } else {
             resource::GetGraphicMapNoIndex(frame->graphic, &graphicIndex);
+            action->displaySource = {YobiAction::DisplaySource::Map, static_cast<std::uint32_t>(frame->graphic)};
         }
         std::int16_t offsetX;
         std::int16_t offsetY;
@@ -215,6 +217,7 @@ static void InitializeSceneEffectGraphic(
     resource::GetGraphicXY(
         static_cast<std::uint32_t>(graphicIndex), &offsetX, &offsetY);
     action->graphicIndex = graphicIndex;
+    action->displaySource = {YobiAction::DisplaySource::Map, static_cast<std::uint32_t>(mapNo)};
     action->graphicOffsetX = offsetX;
     action->graphicOffsetY = offsetY;
     if (created) {
@@ -788,9 +791,9 @@ static void UpdateDriftingSceneEffect_449400(YobiAction* const action)
 
 } // namespace detail
 
-void RetainSceneEffectGraphicReferences()
+void RetainSceneEffectGraphicReferences(resource::GraphicInfoTable* const target)
 {
-    detail::RetainDirectFrameGraphics();
+    detail::RetainDirectFrameGraphics(target ? *target : resource::gGraphicInfo);
 }
 
 // 原函数：0x00449700。
