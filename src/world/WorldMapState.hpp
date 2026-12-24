@@ -151,7 +151,8 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
     std::int32_t xStart, std::int32_t yStart,
     std::int32_t xEnd, std::int32_t yEnd,
     std::uint16_t* tile, std::uint16_t* obj,
-    std::uint16_t* hit, std::size_t capacity = kMapBufferCells); // 原 [0x468C40,0x468F25)，三平面地图缓存。
+    std::uint16_t* hit, std::size_t capacity = kMapBufferCells,
+    bool layoutOnly = false); // 原 [0x468C40,0x468F25)，三平面地图缓存。
 // 原函数：0x004682E0。
 void __cdecl SetWorldMapMetadata_4682E0(
     session::ClientSession& session,

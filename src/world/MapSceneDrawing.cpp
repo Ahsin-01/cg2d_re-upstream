@@ -287,13 +287,14 @@ void CaptureBattleBackgroundSnapshot_43CB10(session::ClientSession& session)
 
 namespace cg::world {
 
-static bool ReloadVisibleMapRectangle(session::ClientSession& session, const bool cutMode)
+static bool ReloadVisibleMapRectangle(session::ClientSession& session, const bool cutMode,
+    const bool layoutOnly = false)
 {
     auto& map = session.WorldScene().map;
     auto& data = map.data;
     if (detail::ReadMapCacheRectangle_468C40(session,
             std::bit_cast<std::int32_t>(map.mapId), map.floor, map.xStart, map.yStart, map.xEnd, map.yEnd,
-            data.tiles.data(), data.objects.data(), data.hits.data(), kMapViewportCells) < 0) {
+            data.tiles.data(), data.objects.data(), data.hits.data(), kMapViewportCells, layoutOnly) < 0) {
         return false;
     }
     if (cutMode) {
@@ -332,11 +333,14 @@ void InvalidateSessionViewport(session::ClientSession& session, const int oldWid
     map.autoMapWindowDirty = 1;
     map.surfaceCacheEnabled = 0;
     scene.mapActorDrawKeyCount = 0;
-    if (map.crypt && map.width && map.height) {
-        detail::UpdatePlayerMapWindow_468200(session, true);
-        scene.movement.mapWindowReloadPending = 1;
-    }
     scene.forceRender = 1;
+}
+
+bool PrepareResizedMap(session::ClientSession& session)
+{
+    const auto& map = session.WorldScene().map;
+    detail::UpdatePlayerMapWindow_468200(session, true);
+    return ReloadVisibleMapRectangle(session, map.resourceMode == 1, true);
 }
 
 bool PrepareSessionBackground(session::ClientSession& session)
@@ -354,10 +358,6 @@ bool PrepareSessionBackground(session::ClientSession& session)
     const auto& scene = session.WorldScene();
     if (scene.sceneType == 10 && static_cast<std::uint32_t>(scene.sceneState) >= 2u
         && static_cast<std::uint32_t>(scene.sceneState) <= 6u) {
-        // 缩放改变了可见矩形及行跨度，先以新跨度读取瓦片再生成战斗快照。
-        if (scene.movement.mapWindowReloadPending && !ReloadVisibleMapRectangle(session, scene.map.resourceMode == 1)) {
-            return false;
-        }
         render::gGraphicQueue.count = 0;
         render::gTextQueue.count = 0;
         static_cast<void>(render::ResetGraphicCache_456D30());

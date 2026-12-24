@@ -110,6 +110,7 @@ int LoadAnimeTables(wchar_t* const* dataPaths, wchar_t* const* infoPaths, BinRel
             std::unique_ptr<std::FILE, decltype(&std::fclose)> infoFile(
                 _wfopen(infoPaths[slot], L"rb"), &std::fclose);
             if (!infoFile) {
+                if (pending && ActiveBins()[slot] && !detail::gAnimateFiles9A3A20[slot]) continue;
                 if (pending) return cleanupFailure(3);
                 platform::ShowWideMessage(
                     L"动画索引文件开启失败：" + std::wstring(infoPaths[slot]),
@@ -118,6 +119,7 @@ int LoadAnimeTables(wchar_t* const* dataPaths, wchar_t* const* infoPaths, BinRel
             }
             files[slot] = _wfopen(dataPaths[slot], L"rb");
             if (files[slot] == nullptr) {
+                if (pending && ActiveBins()[slot] && !detail::gAnimateFiles9A3A20[slot]) continue;
                 if (pending) return cleanupFailure(3);
                 platform::ShowWideMessage(
                     L"动画文件开启失败：" + std::wstring(dataPaths[slot]),

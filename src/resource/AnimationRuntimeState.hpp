@@ -101,6 +101,8 @@ extern void* gCleanupAllocation9A4A54;
 
 namespace cg::resource::animation {
 
+void ReleaseAnimationSlotsForReload() noexcept;
+
 // 原函数：0x0045B440。
 std::int32_t ReleaseAnimationSlotResources_45B440(std::int32_t* slotIndex); // ACL01：真实slotIndex/0或1，held table按原条件重取。
 // 原函数：0x0045B590。

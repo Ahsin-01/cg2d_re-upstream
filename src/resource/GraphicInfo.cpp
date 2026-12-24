@@ -126,6 +126,8 @@ int LoadGraphicTables(const wchar_t* const* graphicPaths, const wchar_t* const* 
             }
             infoFiles[slot] = _wfopen(graphicInfoPaths[slot], L"rb");
             if (infoFiles[slot] == nullptr) {
+                // 启动时已按可选缺档略过的同一组，重载其他组时继续沿用该结果。
+                if (pending && ActiveBins()[slot] && !gGraphicFiles[slot]) continue;
                 if (pending) return fail(3);
                 platform::ShowWideMessage(
                     L"图形索引文件开启失败：" + std::wstring(graphicInfoPaths[slot]),
@@ -134,6 +136,11 @@ int LoadGraphicTables(const wchar_t* const* graphicPaths, const wchar_t* const* 
             }
             files[slot] = _wfopen(graphicPaths[slot], L"rb");
             if (files[slot] == nullptr) {
+                if (pending && ActiveBins()[slot] && !gGraphicFiles[slot]) {
+                    std::fclose(infoFiles[slot]);
+                    infoFiles[slot] = nullptr;
+                    continue;
+                }
                 if (pending) return fail(3);
                 platform::ShowWideMessage(
                     L"图形文件开启失败：" + std::wstring(graphicPaths[slot]),

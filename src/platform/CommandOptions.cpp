@@ -26,9 +26,10 @@
 #include <string>
 #include <string_view>
 #include <limits>
-#include <filesystem>
-#include <iterator>
 #include <optional>
+#include <filesystem>
+#include <fstream>
+#include <yaml-cpp/yaml.h>
 #include <utility>
 
 #include "cg/core/vm.h"
@@ -241,7 +242,13 @@ bool ConsumeAutoLoginCharacterSlot(network::CgConnection& connection, const std:
 
 static std::vector<WindowResolution> gResolutions;
 static std::size_t gSelectedResolution = 0;
-static bool gResolutionRestartPending = false;
+static std::size_t gRequestedResolution = 0;
+static bool gResolutionSavePending = false;
+
+static std::filesystem::path DisplayPreferencesPath()
+{
+    return std::filesystem::path(gDataPath) / L"display.yml";
+}
 
 static std::optional<std::size_t> ResolutionIndex(const std::wstring_view value) noexcept
 {
@@ -255,11 +262,6 @@ static std::optional<std::size_t> ResolutionIndex(const std::wstring_view value)
     }
     if (index >= gResolutions.size()) return std::nullopt;
     return index;
-}
-
-static std::filesystem::path DisplayPreferencesPath()
-{
-    return std::filesystem::absolute(std::filesystem::path(gDataPath) / L"display.ini");
 }
 
 static std::wstring_view UnquoteOption(const std::wstring_view option) noexcept
@@ -283,12 +285,15 @@ static std::size_t StartupResolutionIndex(const std::wstring_view commandLine)
         break;
     }
     try {
-        wchar_t saved[32] {};
-        const auto count = GetPrivateProfileStringW(L"Display", L"Resolution", L"", saved,
-            static_cast<DWORD>(std::size(saved)), DisplayPreferencesPath().c_str());
-        if (count < std::size(saved) - 1) return ResolutionIndex(saved).value_or(0);
-    } catch (const std::filesystem::filesystem_error&) {
-        m_log_iw(L"无法读取分辨率设置，使用第一档。\n");
+        std::ifstream input(DisplayPreferencesPath(), std::ios::binary);
+        if (input) {
+            const auto config = YAML::Load(input);
+            const auto index = config["Resolution"].as<std::size_t>();
+            if (index < gResolutions.size()) return index;
+            m_log_iw(L"display.yml 档位超出范围，使用第一档。\n");
+        }
+    } catch (const std::exception&) {
+        m_log_iw(L"无法读取 display.yml，使用第一档。\n");
     }
     return 0;
 }
@@ -297,6 +302,7 @@ void InitializeWindowResolutions(std::vector<WindowResolution> resolutions)
 {
     gResolutions = std::move(resolutions);
     gSelectedResolution = StartupResolutionIndex(gCommandLine);
+    gRequestedResolution = gSelectedResolution;
     const auto& selected = SelectedResolution();
     gWindowWidth = selected.width;
     gWindowHeight = selected.height;
@@ -308,65 +314,59 @@ const WindowResolution& SelectedResolution() noexcept
     return gResolutions[gSelectedResolution];
 }
 
+const WindowResolution& RequestedResolution() noexcept
+{
+    return gResolutions[gRequestedResolution];
+}
+
 bool SelectAdjacentResolution(const bool previous)
 {
-    if (previous ? gSelectedResolution == 0 : gSelectedResolution + 1 >= gResolutions.size()) return false;
-    const auto next = previous ? gSelectedResolution - 1 : gSelectedResolution + 1;
+    if (previous ? gRequestedResolution == 0 : gRequestedResolution + 1 >= gResolutions.size()) return false;
+    gRequestedResolution = previous ? gRequestedResolution - 1 : gRequestedResolution + 1;
+    return true;
+}
+
+void CancelResolutionChange(const WindowResolution& target) noexcept
+{
+    if (&RequestedResolution() == &target) gRequestedResolution = gSelectedResolution;
+}
+
+void RetryResolutionSave() noexcept
+{
+    if (!gResolutionSavePending) return;
     try {
         const auto path = DisplayPreferencesPath();
         std::filesystem::create_directories(path.parent_path());
-        const auto value = std::to_wstring(next);
-        if (WritePrivateProfileStringW(L"Display", L"Resolution", value.c_str(), path.c_str())) {
-            gSelectedResolution = next;
-            gResolutionRestartPending = true;
-            return true;
+        const auto temporary = path.wstring() + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+        // 独立 YAML 只含 ASCII 键名和十进制编号，直接写 UTF-8 无 BOM 字节。
+        const auto bytes = "Resolution: " + std::to_string(gSelectedResolution) + "\n";
+        std::ofstream output(std::filesystem::path(temporary), std::ios::binary | std::ios::trunc);
+        if (output) {
+            output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            output.close();
+            if (output && MoveFileExW(temporary.c_str(), path.c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+                gResolutionSavePending = false;
+                return;
+            }
+            DeleteFileW(temporary.c_str());
         }
-        m_log_iw(L"分辨率保存失败，错误 %lu。\n", GetLastError());
-    } catch (const std::filesystem::filesystem_error& error) {
-        m_log_iw(L"分辨率保存失败，错误 %d。\n", error.code().value());
+    } catch (const std::exception&) {
+        m_log_iw(L"无法准备分辨率设置文件。\n");
+        return;
     }
-    ShowWideMessage(L"无法保存分辨率，请检查数据目录的写入权限。", L"绘图设定", MB_OK | MB_ICONERROR);
-    return false;
+    m_log_iw(L"无法保存 display.yml。\n");
 }
 
-static std::wstring RestartArguments(const std::wstring_view commandLine)
+void CompleteResolutionChange(const WindowResolution& target)
 {
-    // 会话创建失败时可能仍有未消费的登录组，连同带空格的值整体跳过。
-    std::wstring arguments;
-    const auto appendOptions = [&](const std::wstring_view part) {
-        for (std::size_t cursor = 0; cursor < part.size();) {
-            const auto begin = part.find_first_not_of(L" \t", cursor);
-            if (begin == part.npos) break;
-            cursor = ArgumentEnd(part, begin);
-            const auto option = part.substr(begin, cursor - begin);
-            if (UnquoteOption(option).starts_with(L"/sz:")) continue;
-            if (!arguments.empty()) arguments.push_back(L' ');
-            arguments.append(option);
-        }
-    };
-    std::size_t cursor = 0;
-    std::size_t begin = 0;
-    AutoLoginArgument login {};
-    while (NextAutoLoginArgument(commandLine, cursor, login)) {
-        appendOptions(commandLine.substr(begin, login.begin - begin));
-        begin = login.end;
+    // 初始化后档位数组不再移动。首帧中收到的新请求留到下一帧。
+    gSelectedResolution = static_cast<std::size_t>(&target - gResolutions.data());
+    gResolutionSavePending = true;
+    RetryResolutionSave();
+    if (gResolutionSavePending) {
+        ShowWideMessage(L"分辨率已切换，设置未保存。", L"绘图设定", MB_OK | MB_ICONWARNING);
     }
-    appendOptions(commandLine.substr(begin));
-    return arguments;
-}
-
-bool ProcessResolutionRestart()
-{
-    if (!std::exchange(gResolutionRestartPending, false)) return false;
-    const auto question = L"已保存分辨率「" + SelectedResolution().name
-        + L"」。是否立即重启？\n重启将关闭当前客户端的所有会话，需要重新登录。";
-    if (ShowWideMessage(question, L"绘图设定", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
-        return false;
-    }
-    const auto arguments = RestartArguments(gCommandLine);
-    if (LaunchReplacementClient(arguments.c_str())) return true;
-    ShowWideMessage(L"无法立即重启。已保存的分辨率将在下次启动时生效。", L"绘图设定", MB_OK | MB_ICONERROR);
-    return false;
 }
 
 // 原 ParseCmdOpt@0x465F00；原参数见 doc/cg2d_command_options.md，A08扩展见ALM01 SPEC。

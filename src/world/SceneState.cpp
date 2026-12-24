@@ -2487,16 +2487,14 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
     const std::int32_t xStart, const std::int32_t yStart,
     const std::int32_t xEnd, const std::int32_t yEnd,
     std::uint16_t* const tile, std::uint16_t* const obj,
-    std::uint16_t* const hit, const std::size_t capacity)
+    std::uint16_t* const hit, const std::size_t capacity, const bool layoutOnly)
 {
-    const auto columns = static_cast<std::int64_t>(xEnd) - xStart;
-    const auto rows = static_cast<std::int64_t>(yEnd) - yStart;
-    if (columns < 0 || rows < 0 || (columns > 0 && rows > static_cast<std::int64_t>(capacity) / columns)) return -1;
     const auto path = FormatMapDataPath_468520(mapId, session.WorldScene().map.cachePathKey, floor);
     std::FILE* const file =
         _wfopen(path.c_str(), kMapReadMode);
     if (file == nullptr) {
-        ::PostQuitMessage(0);
+        // 切换档位仍持有旧视野，允许调用者撤销本次重排。
+        if (!layoutOnly) ::PostQuitMessage(0);
         return -1;
     }
 
@@ -2516,6 +2514,10 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
     static_cast<std::uint32_t>(std::fread(&fileWidth, 4, 1, file));
     static_cast<std::uint32_t>(std::fread(&fileHeight, 4, 1, file));
 
+    if (layoutOnly && (std::feof(file) || std::ferror(file))) {
+        std::fclose(file);
+        return -1;
+    }
     const std::int32_t destinationWidth = xEnd - xStart;
     const std::int32_t sourceX = std::max(xStart, 0);
     const std::int32_t destinationX = std::max(-xStart, 0);
@@ -2533,12 +2535,16 @@ std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& sessio
                 const std::int32_t fileRow =
                     20 + plane * planeBytes
                     + 2 * ((sourceY + row) * fileWidth + sourceX);
-                ::_fseeki64(file, static_cast<std::int64_t>(static_cast<std::uint32_t>(fileRow)), SEEK_SET);
+                const int seek = ::_fseeki64(file, static_cast<std::int64_t>(static_cast<std::uint32_t>(fileRow)), SEEK_SET);
                 const std::int32_t destinationRow =
                     destinationStart + row * destinationWidth;
-                static_cast<std::uint32_t>(std::fread(
+                const auto read = std::fread(
                     planes[plane] + destinationRow,
-                    static_cast<std::uint32_t>(2 * copyWidth), 1, file));
+                    static_cast<std::uint32_t>(2 * copyWidth), 1, file);
+                if (layoutOnly && (seek != 0 || (copyWidth > 0 && read != 1))) {
+                    std::fclose(file);
+                    return -1;
+                }
             }
         }
     }

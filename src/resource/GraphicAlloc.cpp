@@ -9,6 +9,8 @@
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "cg/resource/GraphicRead.hpp"
 #include "cg/resource/GraphicDecode.hpp"
+#include "cg/render/GraphicPaletteCache.hpp"
+#include "cg/render/GraphicPendingQueue.hpp"
 #include <algorithm>
 #include <utility>
 
@@ -98,7 +100,7 @@ bool BinReload::ReadPixels(const GraphicInfo& info, std::uint32_t& width, std::u
     auto length = info.seqNo;
     bool oversize = false;
     return ReadGraphicData(encoded.data(), &output, &width, &height, &length, &paletteLength,
-        pixels.size(), oversize) != nullptr;
+        pixels.size(), oversize, &info) != nullptr;
 }
 
 BinReload::Result BinReload::Advance()
@@ -205,8 +207,7 @@ static bool BindFrame(BinReload& next, yobi::YobiAction& action)
             offsetX = frameX = frame.x;
             offsetY = frameY = frame.y;
             flags = header[7];
-            // 保留动作运行期间覆盖的颜色与混合标志，帧方向变化不能复用旧翻转。
-            if (((flags ^ action.drawMode.mixFlags) & render::GraphicMixFlag_FlipMask) != 0) return false;
+            // 运行期可能覆盖颜色与翻转，当前帧沿实际混合标志计算，下一帧再按新动作头发布。
             next.palettes.push_back({&action.drawMode.paletteIndex,
                 next.ResolvePalette(static_cast<std::int16_t>(header[6]), source.number)});
             found = true;
@@ -258,9 +259,14 @@ bool BinReload::PrepareBindings(session::ClientHost& host)
 {
     bindings.clear();
     palettes.clear();
+    // 即使当前没有动画，也要持有可交换的空缓存，保留旧色表以便直接回退。
+    PreparePaletteCache();
     for (auto& item : host.Sessions()) {
         if (!item.initialized) continue;
         auto& list = item.session.Yobi();
+        for (auto& preview : list.selectorPreviews.actions) {
+            if (preview && !BindFrame(*this, *preview)) return false;
+        }
         for (auto* node = list.start->next; node != list.end; node = node->next) {
             if (!node->deathFlag && !BindFrame(*this, *node)) return false;
         }
@@ -268,12 +274,50 @@ bool BinReload::PrepareBindings(session::ClientHost& host)
     return true;
 }
 
+// 回退时首帧可能已销毁旧动作并创建新动作，逐个重取当前节点，不能再使用提交时的裸指针。
+bool BinReload::RestoreBindings(session::ClientHost& host) noexcept
+{
+    bindings.clear();
+    palettes.clear();
+    bool restored = true;
+    const auto restore = [&](yobi::YobiAction& action) {
+        try {
+            if (BindFrame(*this, action)) {
+                for (auto binding : bindings) *binding.field = binding.value;
+                for (auto binding : palettes) *binding.field = binding.value;
+                bindings.clear();
+                palettes.clear();
+                return;
+            }
+        } catch (const std::bad_alloc&) {
+            // 继续恢复其余节点，避免新表序号泄漏到旧资源。
+        }
+        bindings.clear();
+        palettes.clear();
+        action.graphicIndex = -1;
+        action.drawMode.paletteIndex = 0;
+        restored = false;
+    };
+    for (auto& item : host.Sessions()) {
+        if (!item.initialized) continue;
+        auto& list = item.session.Yobi();
+        for (auto& preview : list.selectorPreviews.actions) if (preview) restore(*preview);
+        for (auto* node = list.start->next; node != list.end; node = node->next) {
+            if (!node->deathFlag) restore(*node);
+        }
+    }
+    return restored;
+}
+
 // 最后一次可失败的工作在提交前完成。队列已排空，旧活动槽须在旧主表仍有效时释放。
 void BinReload::Publish() noexcept
 {
-    animation::ShutdownAnimationResources();
-    animation::InitializeAnimationSlotList_45B5D0();
-    render::ResetTextureNodes_523310();
+    animation::ReleaseAnimationSlotsForReload();
+    static_cast<void>(render::InvalidateGraphicRefs_523350());
+    render::ClearBinTextureCaches();
+    for (std::size_t i = 0; i < render::kGraphicPaletteDynamicCount; ++i) {
+        render::gGraphicDataCacheList[i].imageNo = -1;
+    }
     std::swap(graphics, gGraphicInfo);
     std::swap(graphicFiles, gGraphicFiles);
     std::swap(bases, gGraphicStartIndices);
@@ -287,11 +331,15 @@ void BinReload::Publish() noexcept
     animeFiles.swap(animation::detail::gAnimateFiles9A3A20);
     coordinates.swap(animation::detail::gCoordinateFiles9A2988);
     std::swap(dx, render::gGraphicDxCache103CFA4);
-    std::copy(colors.begin(), colors.end(), gAutoMapColors927F48);
+    std::swap_ranges(colors.begin(), colors.end(), gAutoMapColors927F48);
+    const auto previous = ActiveBins();
     PublishBins(selection);
+    selection = previous;
     RefreshBinPalettes(*this);
-    for (const auto& binding : palettes) *binding.field = binding.value;
-    for (const auto& binding : bindings) *binding.field = binding.value;
+    render::InvalidatePaletteColorCaches();
+    // 业务推进前可按原地址逆向交换。推进以后由 RestoreBindings 重新枚举存活动作。
+    for (auto& binding : palettes) std::swap(*binding.field, binding.value);
+    for (auto& binding : bindings) std::swap(*binding.field, binding.value);
 }
 
 } // namespace cg::resource

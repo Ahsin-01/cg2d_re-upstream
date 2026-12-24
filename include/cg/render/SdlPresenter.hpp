@@ -101,7 +101,7 @@ void FinishPresenterResize(bool commit) noexcept;
 void RepaintSessionWindow() noexcept;
 
 // 原 44C560／GRT01：呈现 GPU Back，失败置 lost，随后无条件翻转帧槽。
-void Flip_44C560();
+bool Flip_44C560();
 
 // 原 453E80：原序写入已排好行的 BGR24 BMP；失败保留部分文件，返回 0/1。
 std::int32_t SaveScreenshotBitmap_453E80(

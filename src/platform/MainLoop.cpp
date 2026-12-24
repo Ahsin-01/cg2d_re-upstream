@@ -8,6 +8,7 @@
 #include "ClientShutdown.hpp"
 #include "MainLoopDependencies.hpp"
 #include "SessionWindow.hpp"
+#include "LiveResolution.hpp"
 
 #include "cg/Yobi/YobiRuntime.hpp"
 #include "cg/network/NetworkRuntime.hpp"
@@ -152,10 +153,10 @@ static void AdvanceSessionFrame(session::ClientSession& session)
 }
 
 // 当前项独占宿主等待、追帧与呈现帧号，原两处continue只结束这一项。
-static void FinishCurrentSessionFrame(session::ClientSession& session, const bool presentationReady)
+static bool FinishCurrentSessionFrame(session::ClientSession& session, const bool presentationReady, const bool switching)
 {
     const auto getTickCount = &ReadTickCount64;
-    if (session.WorldScene().forceRender == 0) {
+    if (!switching && session.WorldScene().forceRender == 0) {
         const std::int32_t windowActiveState = gWindowActiveState;
         if (windowActiveState == 0) {
             auto tick = getTickCount();
@@ -172,7 +173,7 @@ static void FinishCurrentSessionFrame(session::ClientSession& session, const boo
             const double deadline = gFrameIncrement + gLastRenderDt;
             gCatchUpCount = 1;
             gLastRenderDt = deadline;
-            return;
+            return false;
         }
         if (windowActiveState == 1) {
             gWindowActiveState = 2;
@@ -185,7 +186,7 @@ static void FinishCurrentSessionFrame(session::ClientSession& session, const boo
                 const double deadline = gFrameIncrement + gLastRenderDt;
                 gCatchUpCount = catchUpCount + 1u;
                 gLastRenderDt = deadline;
-                return;
+                return false;
             }
         }
     }
@@ -202,9 +203,7 @@ static void FinishCurrentSessionFrame(session::ClientSession& session, const boo
     }
     render::DrawAllQueued_520DD0(session);
     world::CopyWorldProjectionState_468FF0(session);
-    if (presentationReady) {
-        render::Flip_44C560();
-    }
+    const bool presented = presentationReady && render::Flip_44C560();
 
     auto tick = getTickCount();
     while (!(static_cast<double>(tick) > gLastRenderDt)) {
@@ -222,6 +221,7 @@ static void FinishCurrentSessionFrame(session::ClientSession& session, const boo
     gFrameCount = frame + 1;
     gLastRenderDt = deadline;
     render::BackupValues_5208F0(session);
+    return presented;
 }
 
 static void FinishBackgroundSessionFrame(session::ClientSession& session)
@@ -255,6 +255,7 @@ int MainLoop(session::ClientSession& initialSession)
     }
     RefreshSessionWindow();
 
+    LiveResolution resolution;
     for (;;) {
         auto* current = host.CurrentSession();
         if (current == nullptr) {
@@ -281,7 +282,7 @@ int MainLoop(session::ClientSession& initialSession)
             ShutdownClient_457A40();
             return 0;
         }
-        if (ProcessResolutionRestart() || !ProcessSessionWindowCommands()) {
+        if (!ProcessSessionWindowCommands()) {
             ShutdownClient_457A40();
             DestroyWindow(reinterpret_cast<HWND>(gLegacyWindow));
             return 0;
@@ -292,17 +293,24 @@ int MainLoop(session::ClientSession& initialSession)
             static_cast<void>(ShutdownClient_457A40());
             return 0;
         }
+        resolution.Advance(host);
         const bool paletteReady = render::PrepareSessionPalette(*current);
         const bool presentationReady = paletteReady && world::PrepareSessionBackground(*current);
+        if (resolution.Switching() && !presentationReady) {
+            resolution.Finish(host, false);
+            continue;
+        }
+        bool presented = false;
         for (auto& entry : host.Sessions()) {
             if (!entry.initialized) continue;
             AdvanceSessionFrame(entry.session);
             if (&entry.session == current) {
-                FinishCurrentSessionFrame(entry.session, presentationReady);
+                presented = FinishCurrentSessionFrame(entry.session, presentationReady, resolution.Switching());
             } else {
                 FinishBackgroundSessionFrame(entry.session);
             }
         }
+        resolution.Finish(host, presented && !gRendererLost, true);
     }
 }
 

@@ -1023,14 +1023,16 @@ void RepaintSessionWindow() noexcept
 }
 
 // 原函数：0x0044C560。
-void Flip_44C560()
+bool Flip_44C560()
 {
-    if (!gRendererPresenter.Present(
-            ReadCpuBackPixels(), static_cast<int>(GetCpuSurfacePitchBytes()))) {
+    const bool presented = gRendererPresenter.Present(
+        ReadCpuBackPixels(), static_cast<int>(GetCpuSurfacePitchBytes()));
+    if (!presented) {
         platform::gRendererLost = 1;
     }
     gFrameParity628FC8 = gFrameParity628FC8 == 0 ? 1u : 0u;
     CleanupPngImageCache();
+    return presented;
 }
 
 // 原函数：0x00453E80。

@@ -327,9 +327,13 @@ std::int16_t ResolveAnimationPalette(const std::int16_t paletteIndex, const std:
     return ResolvePaletteIn(nullptr, paletteIndex, animeNo);
 }
 
-std::int16_t BinReload::ResolvePalette(const std::int16_t index, const std::uint32_t animeNo)
+void BinReload::PreparePaletteCache()
 {
     if (!paletteCache) paletteCache = std::make_shared<AnimationPaletteCache>();
+}
+
+std::int16_t BinReload::ResolvePalette(const std::int16_t index, const std::uint32_t animeNo)
+{
     return ResolvePaletteIn(this, index, animeNo);
 }
 
@@ -816,10 +820,11 @@ void RefreshBinPalettes(BinReload& pending) noexcept
     for (int i = 0; i < gIndependentPaletteCount; ++i) {
         gIndependentPaletteIndex[i].loaded = 0;
     }
-    if (pending.paletteCache) std::swap(GetAnimationPaletteCache(), *pending.paletteCache);
-    else GetAnimationPaletteCache() = {};
+    std::swap(GetAnimationPaletteCache(), *pending.paletteCache);
     InvalidateIndependentPaletteColors();
     gGraphicDataBuffer = -1;
+    gGraphicDataPtr = nullptr;
+    gCurrentGraphicWidth = gCurrentGraphicHeight = gCurrentGraphicPaletteSize = 0;
 }
 
 // 原函数：0x0045A6C0。

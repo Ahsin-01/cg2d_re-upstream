@@ -27,6 +27,7 @@ struct BinReload final {
     enum class Result { Pending, Ready, Failed };
     Result Advance();
     bool PrepareBindings(session::ClientHost& host);
+    bool RestoreBindings(session::ClientHost& host) noexcept;
     void Publish() noexcept;
     bool ReadPixels(const GraphicInfo& info, std::uint32_t& width, std::uint32_t& height,
         std::uint32_t& paletteLength);
@@ -60,6 +61,7 @@ struct BinReload final {
     struct PaletteBinding { std::int16_t* field; std::int16_t value; };
     std::vector<PaletteBinding> palettes;
     std::shared_ptr<AnimationPaletteCache> paletteCache;
+    void PreparePaletteCache();
     std::int16_t ResolvePalette(std::int16_t index, std::uint32_t animeNo);
 };
 

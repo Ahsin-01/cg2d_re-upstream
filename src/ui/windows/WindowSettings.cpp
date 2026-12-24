@@ -471,7 +471,7 @@ static void WindowSettings_RefreshDisplayPanel(WindowInstance& callbackWindow, c
 static std::int32_t WindowSettings_ResolutionHint(WindowInstance& window, ElementId, const std::int32_t state)
 {
     if ((state & MouseFlag_Hover) != 0) {
-        window.ownerSession->UiFrame().hoverText = platform::SelectedResolution().name + L"（重启生效）";
+        window.ownerSession->UiFrame().hoverText = platform::SelectedResolution().name;
     }
     return 0;
 }
@@ -485,12 +485,12 @@ static std::int32_t WindowSettings_ChangeResolution(WindowInstance& window, cons
     const bool hovered = (state & MouseFlag_Hover) != 0;
     button->data.graphic->imageNo = image + ((state & MouseFlag_LHoldPhysical) != 0 ? 1 : hovered ? 2 : 0);
     if (hovered) {
-        window.ownerSession->UiFrame().hoverText = previous ? L"上一档，重启生效。" : L"下一档，重启生效。";
+        window.ownerSession->UiFrame().hoverText = previous ? L"上一档分辨率" : L"下一档分辨率";
     }
     if ((state & MouseFlag_LDownEvent) == 0) return 0;
     window.state |= 0x2000u;
-    const bool saved = platform::SelectAdjacentResolution(previous);
-    static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, saved ? 51 : 55, 320));
+    const bool requested = platform::SelectAdjacentResolution(previous);
+    static_cast<void>(audio::PlaySe_52C450(*window.ownerSession, requested ? 51 : 55, 320));
     return 1;
 }
 
@@ -540,7 +540,7 @@ static std::int32_t WindowSettings_Draw(WindowInstance& callbackWindow, const st
         }
     }
     if (panel == 3) {
-        // 其他会话也能更改下次启动的档位。只更新文本，长名称限制在两箭头之间。
+        // 各会话显示已生效的档位。长名称限制在两箭头之间。
         auto* const value = callbackWindow.FindElementById(WindowSettingsElementId::ValueResolution);
         if (value && value->visible && value->data.text) {
             auto& text = *value->data.text;
