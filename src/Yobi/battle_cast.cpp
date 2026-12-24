@@ -1548,7 +1548,7 @@ YobiAction* UpdateBattleAction107_40DF70(YobiAction* const action)
     return MarkDeath(action);
 }
 
-// BIE01：入口事件持样/逐效果do，13 BYTE与临时HP复制读序；免疫只按完整flags。
+// BIE01：入口事件持样，13 BYTE与临时HP复制读序；免疫只按完整flags。
 // 原函数：0x0040DF80。
 void UpdateBattleAction108_40DF80(YobiAction* const action)
 {
@@ -1557,12 +1557,23 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
     action->characterAction = CharacterAnimation_Attack;
     action->framePlayingRate = 200;
     if (event >= 10000 && event < 20000) {
-        do {
+        // 首个命中帧结算整组。动画再次发布命中事件时，游标已经指向结束标记。
+        std::uint32_t startedTargets = 0;
+        while (payload->effects1C[payload->effectRunningC9C].position != -1) {
             const std::int32_t initialIndex = payload->effectRunningC9C;
             const BattleEntryEffectRecord& initial = payload->effects1C[initialIndex];
             const std::int32_t position = initial.position;
+            const std::uint32_t targetBit = 1u << position;
+            const bool firstHit = (startedTargets & targetBit) == 0;
+            startedTargets |= targetBit;
             YobiAction* const target = action->ownerSession->WorldScene().battle.allEntries[position];
             auto* const targetPayload = target->payload.battleActor;
+            // 同一护卫可连续承伤，各条数值照常结算，只有首次命中需要启动受击队列。
+            const auto startReaction = [firstHit, target] {
+                if (firstHit) {
+                    AdvanceBattleCastState_439340(target);
+                }
+            };
             const std::uint32_t initialFlags = initial.flags;
             std::int32_t imageNo;
             if ((static_cast<std::uint8_t>(initialFlags) & BattleResultFlag_Guard) != 0) {
@@ -1584,11 +1595,15 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
             const std::int32_t hitIndex = payload->effectRunningC9C;
             const std::uint32_t hitFlags = payload->effects1C[hitIndex].flags;
             if ((static_cast<std::uint8_t>(hitFlags) & BattleResultFlag_Avoidance) != 0) {
-                target->phase = BattleAction_DodgeAndWaitAttacker;
+                if (firstHit) {
+                    target->phase = BattleAction_DodgeAndWaitAttacker;
+                }
             } else if ((static_cast<std::uint8_t>(hitFlags >> 8) & BattleResultByte1Flag_FlashDodge) != 0) {
                 targetPayload->flash1004 = 1;
                 static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 210, action->x));
-                target->phase = BattleAction_DodgeAndWaitAttacker;
+                if (firstHit) {
+                    target->phase = BattleAction_DodgeAndWaitAttacker;
+                }
             } else {
                 if ((static_cast<std::uint8_t>(hitFlags >> 8) & BattleResultByte1Mask_PhysicalReaction) == 0 && payload->effects1C[hitIndex].position3 != 0) {
                     if ((static_cast<std::uint8_t>(hitFlags) & BattleResultFlag_Critical) != 0) {
@@ -1625,9 +1640,9 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
                 const std::uint32_t flags = payload->effects1C[payload->effectRunningC9C].flags;
                 bool showAttributes = false;
                 if ((static_cast<std::uint8_t>(flags >> 8) & BattleResultByte1Flag_NullifyPhysical) != 0) {
-                    AdvanceBattleCastState_439340(target);
+                    startReaction();
                 } else if ((static_cast<std::uint8_t>(flags >> 8) & BattleResultByte1Flag_AbsorbPhysical) != 0) {
-                    AdvanceBattleCastState_439340(target);
+                    startReaction();
                     const std::int32_t healIndex = payload->effectRunningC9C;
                     if ((payload->effects1C[healIndex].flags & BattleResultFlag_RebirthGuard) != 0) {
                         static_cast<void>(NewBattleFloatingIcon_41F4C0(
@@ -1651,7 +1666,7 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
                         showAttributes = true;
                     }
                 } else if ((static_cast<std::uint8_t>(flags >> 8) & BattleResultByte1Flag_ReflectPhysical) != 0) {
-                    AdvanceBattleCastState_439340(target);
+                    startReaction();
                 } else {
                     if ((flags & BattleResultFlag_WakeUp) != 0) {
                         static_cast<void>(MarkDeath(targetPayload->buffEffectAction_1054));
@@ -1659,7 +1674,7 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
                         targetPayload->buffEffectAction_1054 = nullptr;
                         targetPayload->flagsFDC = state;
                     }
-                    AdvanceBattleCastState_439340(target);
+                    startReaction();
                     const std::int32_t displayIndex = payload->effectRunningC9C;
                     const std::uint32_t displayFlags = payload->effects1C[displayIndex].flags;
                     if ((displayFlags & BattleResultFlag_RebirthGuard) != 0) {
@@ -1685,7 +1700,8 @@ void UpdateBattleAction108_40DF80(YobiAction* const action)
                 && payload->effects1C[tailIndex].position3 != 0) {
                 payload->valueFD0 = 14 * static_cast<std::int32_t>(((targetPayload->flagsFDC & BattleActorFlag_Dead) != 0) + 1u);
             }
-        } while (AdvanceBattleEffect_439470(action) != 1);
+            AdvanceBattleEffect_439470(action);
+        }
         action->motionMagnitude54 = 8.0F;
         action->framePlayingRate = 100;
         payload->valueFF0 = 0;

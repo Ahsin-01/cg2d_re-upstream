@@ -187,7 +187,7 @@ static BattlePreviewSkillLayout GetBattlePreviewSkillLayout(const std::int32_t s
         return BattlePreviewSkillLayout::DirectRecords;
     case BattleSkill_RiderBreakAttack: case BattleSkill_RiderBreakMind:
         return BattlePreviewSkillLayout::RideRecords;
-    case BattleSkill_AttackAll: case 111: case BattleSkill_ThrowItem:
+    case BattleSkill_AttackAll: case BattleSkill_AxeBomber: case BattleSkill_ThrowItem:
         return BattlePreviewSkillLayout::EffectRecords;
     default:
         return BattlePreviewSkillLayout::None;
@@ -932,6 +932,10 @@ void ScanBattleMParticipants_439B30(
                 }
                 if ((targetFlags & static_cast<std::int32_t>(BattleResultFlag_HasAuxiliaryGraphics)) != 0) {
                     TakeBattleMAuxGraphics_43BF30(scene, BattleMAuxGraphicsReadMode_SkipPreviewFields, nullptr, nullptr, nullptr, nullptr, nullptr);
+                }
+                // BATTLE_Attack 在装备附图之后追加护卫阵位，原目标和护卫都参与本事件。
+                if (skill == BattleSkill_AxeBomber && (targetFlags & BattleResultFlag_Bodyguard) != 0) {
+                    ++participants[readPosition()];
                 }
             }
             followRide = true;
