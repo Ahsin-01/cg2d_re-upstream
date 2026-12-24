@@ -8,6 +8,7 @@
 #include "cg/platform/WindowResolution.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/scene/login/LoginScene.hpp"
+#include "cg/scene/character_select/CharacterAppearance.hpp"
 #include "cg/text/Encoding.hpp"
 #include "cg/Yobi/YobiRuntime.hpp"
 
@@ -24,12 +25,96 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <unordered_set>
 #include <vector>
 #include <cstring>
 #include <cstdio> // 原CRT：0x0053B1D0、0x0053B2F1、0x0053BCCD、0x0053C680；直接沿MSVC文件流。 // 原格式化／扫描接口：0x0053B304；直接沿MSVC CRT。
 
 #include "cg/core/m_log.hpp"
 #include "cg/core/vm.h"
+
+namespace cg::character_select {
+
+static CharacterCatalog gCharacterCatalog;
+
+const CharacterCatalog& GetCharacterCatalog()
+{
+    return gCharacterCatalog;
+}
+
+static CharacterCatalog ReadCharacters(const YAML::Node& config)
+{
+    CharacterCatalog catalog;
+    std::unordered_set<std::int32_t> motions;
+    for (const auto& section : config) {
+        if (!section.first.IsScalar() || section.first.Scalar() != "Characters") continue;
+        if (catalog.configured || !section.second.IsSequence()) {
+            throw YAML::RepresentationException(section.first.Mark(), "Characters 必须是唯一的列表");
+        }
+        catalog.configured = true;
+        for (const YAML::Node& row : section.second) {
+            if (!row.IsMap()) throw YAML::RepresentationException(row.Mark(), "Characters 条目必须是映射");
+            const auto name = row["Name"];
+            const std::string label = name.IsDefined() && name.IsScalar() ? "Characters " + name.Scalar() : "Characters";
+            std::unordered_set<std::string> keys;
+            for (const auto& field : row) {
+                const auto& key = field.first.Scalar();
+                if (!keys.insert(key).second || (key != "Name" && key != "Face" && key != "Base"
+                    && key != "ClassicBase" && key != "Creatable")) {
+                    throw YAML::RepresentationException(field.first.Mark(), label + " 字段重复或未知 " + key);
+                }
+            }
+            if (name.IsDefined() && !name.IsScalar()) {
+                throw YAML::RepresentationException(name.Mark(), "Characters Name 必须是标量");
+            }
+            const auto readNumber = [&](const YAML::Node& node, const std::string& field) {
+                std::int32_t value = 0;
+                if (node.IsDefined() && node.IsScalar()) {
+                    const auto& number = node.Scalar();
+                    const char* end = number.data() + number.size();
+                    const auto result = std::from_chars(number.data(), end, value);
+                    if (result.ec == std::errc{} && result.ptr == end && value > 0) return value;
+                }
+                throw YAML::RepresentationException(node.IsDefined() ? node.Mark() : row.Mark(),
+                    label + " " + field + " 必须是十进制正整数");
+            };
+            const auto face = row["Face"];
+            const int position = FindCharacterPosition(readNumber(face, "Face"));
+            if (position < 0 || catalog.entries[position].base[0] != 0) {
+                throw YAML::RepresentationException(face.Mark(), label + " 未知或重复的 Face " + face.Scalar());
+            }
+            auto& entry = catalog.entries[position];
+            const auto readGroup = [&](const std::string& key, auto& group) {
+                const auto values = row[key];
+                if (!values.IsDefined() || !values.IsSequence() || values.size() != group.size()) {
+                    throw YAML::RepresentationException(values.IsDefined() ? values.Mark() : row.Mark(),
+                        label + " " + key + " 必须填写四个配色图号");
+                }
+                for (std::size_t i = 0; i < group.size(); ++i) {
+                    group[i] = readNumber(values[i], key);
+                    if (!motions.insert(group[i]).second) {
+                        throw YAML::RepresentationException(values[i].Mark(),
+                            label + " " + key + " 动作号重复 " + std::to_string(group[i]));
+                    }
+                }
+            };
+            readGroup("Base", entry.base);
+            if (position < 14) {
+                readGroup("ClassicBase", entry.classicBase);
+            } else if (row["ClassicBase"].IsDefined()) {
+                throw YAML::RepresentationException(row["ClassicBase"].Mark(), label + " 仅第一页允许 ClassicBase");
+            }
+            if (const auto enabled = row["Creatable"]; enabled.IsDefined()) {
+                if (!enabled.IsScalar() || !YAML::convert<bool>::decode(enabled, entry.creatable)) {
+                    throw YAML::RepresentationException(enabled.Mark(), label + " Creatable 必须是布尔值");
+                }
+            }
+        }
+    }
+    return catalog;
+}
+
+} // namespace cg::character_select
 
 namespace cg::resource {
 
@@ -333,6 +418,7 @@ int BuildResourcePaths()
     try {
         VM_HARD2_START
         const YAML::Node config = YAML::LoadFile("cgmsv.yml");
+        const auto characters = character_select::ReadCharacters(config);
         platform::InitializeWindowResolutions(ReadResolutions(config));
         const YAML::Node anime4K = config["Anime4K"];
         platform::gAnime4K = !anime4K.IsDefined() || anime4K.as<bool>();
@@ -366,7 +452,11 @@ int BuildResourcePaths()
         render::SetFontConfiguration(config["Fonts"]);
         yobi::SetBattleEffectConfiguration(config["EffectHook"]);
         PublishBins(selection);
+        character_select::gCharacterCatalog = characters;
         VM_HARD2_END
+    } catch (const YAML::RepresentationException& error) {
+        m_log_iw(L"cgmsv.yml 加载失败：%ls\n", text::FromUtf8Wide(error.what()).c_str());
+        return -1;
     } catch (const std::exception& error) {
         m_log_iw(L"cgmsv.yml 加载失败：%ls\n", text::FromLegacyDisplayWide(error.what()).c_str());
         return -1;
