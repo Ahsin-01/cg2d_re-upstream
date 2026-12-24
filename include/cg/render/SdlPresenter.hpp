@@ -34,6 +34,8 @@ public:
     // 已创建时返回 false 并保留当前实例；其他失败不留下部分创建的资源。
     [[nodiscard]] bool Create(
         std::uintptr_t nativeWindow, int width, int height, const char* driver) noexcept;
+    [[nodiscard]] bool ResizeFrame(int width, int height) noexcept;
+    void FinishResize(bool commit) noexcept;
 
     // 呈现 GPU Back；纯 CPU 调用或 CPU 标脏时先上传 0x00RRGGBB 镜像。
     // 已有 GPU 绘制不会被未更新的 CPU 镜像覆盖，游戏底图放大可用 DoG 2× 或 PixelArt。
@@ -92,6 +94,8 @@ extern std::uint32_t gFrameParity628FC8;
 
 // Renderer::Init/Destroy 的单一 SDL 后端边界；原生窗口由平台持有。
 [[nodiscard]] bool CreateRendererPresenter() noexcept;
+[[nodiscard]] bool ResizeRendererPresenter(int width, int height) noexcept;
+void FinishPresenterResize(bool commit) noexcept;
 [[nodiscard]] bool DestroyRendererPresenter() noexcept;
 [[nodiscard]] const wchar_t* RendererPresenterLastError() noexcept;
 void RepaintSessionWindow() noexcept;
