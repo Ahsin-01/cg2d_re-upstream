@@ -1934,21 +1934,13 @@ YobiAction* NewBattleScreenEffect_41A0D0(
     return action;
 }
 
-static void CreateBattleRebirthHitEffect(YobiAction* const target, const std::int32_t imageNo)
-{
-    YobiAction* const effect = NewBattleRandomEffect_419FC0(target, imageNo, 0);
-    if (effect != nullptr) {
-        reinterpret_cast<unsigned char*>(&effect->drawMode.color)[3] = 0x96;
-        effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
-        effect->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
-    }
-}
-
 // BRAE01：首段未能创建也要独立处理受击方的变身特效。
 // 原函数：0x004208F0。
 void NewBattleRebirthEffects_4208F0(YobiAction* const source, YobiAction* const target)
 {
-    if (!HasBattleActorPayload(source) || !HasBattleActorPayload(target)) {
+    if (source == nullptr || target == nullptr
+        || source->payloadKind != YobiPayloadKind::BattleActor || target->payloadKind != YobiPayloadKind::BattleActor
+        || source->payload.battleActor == nullptr || target->payload.battleActor == nullptr) {
         return;
     }
     const auto* const sourcePayload = static_cast<const BattleActorPayload*>(source->payload.battleActor);
@@ -1957,11 +1949,21 @@ void NewBattleRebirthEffects_4208F0(YobiAction* const source, YobiAction* const 
     constexpr std::array<std::int32_t, 4> hitImages {110430, 110442, 110454, 110466};
     const std::int8_t sourceType = sourcePayload->rebirthEffectType1080;
     if (sourceType != 0) {
-        CreateBattleRebirthHitEffect(target, attackImages[sourceType - 1]);
+        YobiAction* const effect = NewBattleRandomEffect_419FC0(target, attackImages[sourceType - 1], 0);
+        if (effect != nullptr) {
+            reinterpret_cast<unsigned char*>(&effect->drawMode.color)[3] = 0x96;
+            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
+            effect->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+        }
     }
     const std::int8_t targetType = targetPayload->rebirthEffectType1080;
     if (targetType != 0) {
-        CreateBattleRebirthHitEffect(target, hitImages[targetType - 1]);
+        YobiAction* const effect = NewBattleRandomEffect_419FC0(target, hitImages[targetType - 1], 0);
+        if (effect != nullptr) {
+            reinterpret_cast<unsigned char*>(&effect->drawMode.color)[3] = 0x96;
+            effect->mixFlagsOverrideMask = render::GraphicMixFlag_OriginalPalette;
+            effect->mixFlagsOverrideValue = render::GraphicMixFlag_OriginalPalette;
+        }
     }
 }
 
@@ -1969,7 +1971,9 @@ void NewBattleRebirthEffects_4208F0(YobiAction* const source, YobiAction* const 
 // 原函数：0x004209C0。
 std::uint8_t NewBattleAttributeEffects_4209C0(YobiAction* const source, YobiAction* const target)
 {
-    if (!HasBattleActorPayload(source) || !HasBattleActorPayload(target)) {
+    if (source == nullptr || target == nullptr
+        || source->payloadKind != YobiPayloadKind::BattleActor || target->payloadKind != YobiPayloadKind::BattleActor
+        || source->payload.battleActor == nullptr || target->payload.battleActor == nullptr) {
         return 0;
     }
     const auto* const sourcePayload = static_cast<const BattleActorPayload*>(source->payload.battleActor);

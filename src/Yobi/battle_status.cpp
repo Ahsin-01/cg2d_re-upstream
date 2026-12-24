@@ -421,28 +421,6 @@ void UpdateBattleAction162_410E30(YobiAction* const action)
     }
 }
 
-void CreateBattleRebirthLayers(YobiAction* const action)
-{
-    static constexpr std::array<std::array<std::int32_t, 4>, 4> kRebirthPersistentImages4113EB {{
-        {110426, 110427, 110428, 110429}, {110438, 110439, 110440, 110441},
-        {110450, 110451, 110452, 110453}, {110462, 110463, 110464, 110465},
-    }};
-    auto* const payload = action->payload.battleActor;
-    const auto& images = kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1];
-    const auto createLayer = [action](YobiAction*& slot, const std::int32_t offsetY, const std::int32_t image) {
-        slot = NewBattleOffsetFollowEffect_419CF0(action, 0, offsetY, image);
-        // 原 411562 以第三层判断第四层。各层独立分配，只写本次创建成功的对象。
-        if (slot != nullptr) {
-            SetYobiActionMixFlagsOverrideMask(slot, render::GraphicMixFlag_OriginalPalette);
-            SetYobiActionMixFlagsOverrideValue(slot, render::GraphicMixFlag_OriginalPalette);
-        }
-    };
-    createLayer(payload->rebirthEffect106C, 2, images[0]);
-    createLayer(payload->rebirthAuxiliaryEffects1074[0], 1, images[1]);
-    createLayer(payload->rebirthAuxiliaryEffects1074[1], -1, images[2]);
-    createLayer(payload->rebirthAuxiliaryEffects1074[2], -2, images[3]);
-}
-
 // 原函数：0x004113A0。
 void UpdateBattleAction163_4113A0(YobiAction* const action)
 {
@@ -524,7 +502,43 @@ void UpdateBattleAction163_4113A0(YobiAction* const action)
                 &payload->effects1C[effectIndex].position);
             const std::uint8_t type = static_cast<std::uint8_t>(position + 1);
             payload->rebirthEffectType1080 = std::bit_cast<std::int8_t>(type);
-            CreateBattleRebirthLayers(action);
+            std::int32_t imageNo = kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][0];
+            if (imageNo != 0) {
+                YobiAction* const effect = NewBattleOffsetFollowEffect_419CF0(action, 0, 2, imageNo);
+                payload->rebirthEffect106C = effect;
+                if (effect != nullptr) {
+                    SetYobiActionMixFlagsOverrideMask(effect, render::GraphicMixFlag_OriginalPalette);
+                    SetYobiActionMixFlagsOverrideValue(payload->rebirthEffect106C, render::GraphicMixFlag_OriginalPalette);
+                }
+            }
+            imageNo = kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][1];
+            if (imageNo != 0) {
+                YobiAction* const effect = NewBattleOffsetFollowEffect_419CF0(action, 0, 1, imageNo);
+                payload->rebirthAuxiliaryEffects1074[0] = effect;
+                if (effect != nullptr) {
+                    SetYobiActionMixFlagsOverrideMask(effect, render::GraphicMixFlag_OriginalPalette);
+                    SetYobiActionMixFlagsOverrideValue(payload->rebirthAuxiliaryEffects1074[0], render::GraphicMixFlag_OriginalPalette);
+                }
+            }
+            imageNo = kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][2];
+            if (imageNo != 0) {
+                YobiAction* const effect = NewBattleOffsetFollowEffect_419CF0(action, 0, -1, imageNo);
+                payload->rebirthAuxiliaryEffects1074[1] = effect;
+                if (effect != nullptr) {
+                    SetYobiActionMixFlagsOverrideMask(effect, render::GraphicMixFlag_OriginalPalette);
+                    SetYobiActionMixFlagsOverrideValue(payload->rebirthAuxiliaryEffects1074[1], render::GraphicMixFlag_OriginalPalette);
+                }
+            }
+            imageNo = kRebirthPersistentImages4113EB[payload->rebirthEffectType1080 - 1][3];
+            if (imageNo != 0) {
+                YobiAction* const effect = NewBattleOffsetFollowEffect_419CF0(action, 0, -2, imageNo);
+                payload->rebirthAuxiliaryEffects1074[2] = effect;
+                // 第四层独立分配，按本次返回值判断。
+                if (effect != nullptr) {
+                    SetYobiActionMixFlagsOverrideMask(effect, render::GraphicMixFlag_OriginalPalette);
+                    SetYobiActionMixFlagsOverrideValue(payload->rebirthAuxiliaryEffects1074[2], render::GraphicMixFlag_OriginalPalette);
+                }
+            }
             const std::int32_t currentImage = payload->effects1C[payload->effectRunningC9C].position4;
             SetYobiActionMixFlagsOverrideMask(action, render::GraphicMixFlag_OriginalPalette);
             action->imageNo = currentImage;

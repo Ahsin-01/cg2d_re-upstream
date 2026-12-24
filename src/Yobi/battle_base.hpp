@@ -920,12 +920,6 @@ static_assert(sizeof(BattleEntryEffectRecord) == 16);
 static_assert(std::is_trivially_copyable_v<BattleActorPayload>);
 static_assert(std::is_trivially_copy_assignable_v<BattleActorPayload>);
 
-inline bool HasBattleActorPayload(const YobiAction* const action) noexcept
-{
-    return action != nullptr && action->payloadKind == YobiPayloadKind::BattleActor
-        && action->payload.battleActor != nullptr;
-}
-
 static_assert(offsetof(BattleEntryEffectRecord, position4) == 12);
 
 // 原场景180B载荷；标量保留宽度，B0场地特效引用按原生T*拓宽。

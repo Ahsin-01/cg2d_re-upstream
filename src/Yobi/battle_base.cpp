@@ -671,19 +671,15 @@ void ApplyBattleEffectFlags_406390(const std::int32_t sourcePosition, YobiAction
     const std::uint32_t flags = payload->effects1C[index].flags;
     const std::int32_t position = payload->effects1C[index].position;
     const auto& entries = action->ownerSession->WorldScene().battle.allEntries;
-    const auto recipientFor = [&](const std::int32_t target) -> YobiAction* {
-        const std::int32_t slot = (flags & BattleResultFlag_ReflectPhysical) != 0 ? sourcePosition : target;
-        if (slot < 0 || static_cast<std::size_t>(slot) >= entries.size()) {
-            return nullptr;
-        }
-        YobiAction* const actor = entries[slot];
-        return HasBattleActorPayload(actor) ? actor : nullptr;
-    };
-    YobiAction* const recipient = recipientFor(position);
-    if (recipient != nullptr && (flags & BattleResultFlag_Injury) != 0) {
+    const bool reflected = (flags & BattleResultFlag_ReflectPhysical) != 0;
+    const std::int32_t slot = reflected ? sourcePosition : position;
+    YobiAction* const recipient = static_cast<std::size_t>(slot) < entries.size() ? entries[slot] : nullptr;
+    const bool present = recipient != nullptr && recipient->payloadKind == YobiPayloadKind::BattleActor
+        && recipient->payload.battleActor != nullptr;
+    if (present && (flags & BattleResultFlag_Injury) != 0) {
         static_cast<void>(NewBattleFloatingIcon_41F4C0(recipient, 22329, 0, 0));
     }
-    if (recipient != nullptr && (flags & BattleResultFlag_WeaponDamageIcon) != 0) {
+    if (present && (flags & BattleResultFlag_WeaponDamageIcon) != 0) {
         static_cast<void>(NewBattleFloatingIcon_41F4C0(recipient, 22330, 0, 0));
     }
     if ((flags & BattleResultFlag_HasAuxiliaryGraphics) != 0) {
@@ -694,7 +690,9 @@ void ApplyBattleEffectFlags_406390(const std::int32_t sourcePosition, YobiAction
         static_cast<void>(TakeBattleAuxEffects_43BC90(
             action, &effectPosition, &imageNo, &ridingImageNo, &gearImageNo));
         // 护卫与物反可能改变接收者。即使接收者已退场，也要先消费本次附图。
-        if (YobiAction* const actor = recipientFor(effectPosition)) {
+        const std::int32_t auxiliarySlot = reflected ? sourcePosition : effectPosition;
+        YobiAction* const actor = static_cast<std::size_t>(auxiliarySlot) < entries.size() ? entries[auxiliarySlot] : nullptr;
+        if (actor != nullptr && actor->payloadKind == YobiPayloadKind::BattleActor && actor->payload.battleActor != nullptr) {
             static_cast<void>(NewBattleFloatingIcon_41F4C0(actor, 22328, 0, 0));
             static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 214, actor->x));
             static_cast<void>(SetBattleRider_4222B0(actor, imageNo, ridingImageNo));
@@ -702,10 +700,10 @@ void ApplyBattleEffectFlags_406390(const std::int32_t sourcePosition, YobiAction
         }
     }
     // 附加读取已经推进游标，末两块仍消费入口快照，不刷新flags或position。
-    if (recipient != nullptr && (flags & BattleResultFlag_EquipmentDamageIcon) != 0) {
+    if (present && (flags & BattleResultFlag_EquipmentDamageIcon) != 0) {
         static_cast<void>(NewBattleFloatingIcon_41F4C0(recipient, 22330, 0, 0));
     }
-    if (recipient != nullptr && (flags & BattleResultFlag_EquipmentBrokenIcon) != 0) {
+    if (present && (flags & BattleResultFlag_EquipmentBrokenIcon) != 0) {
         static_cast<void>(NewBattleFloatingIcon_41F4C0(recipient, 22328, 0, 0));
         static_cast<void>(audio::PlaySe_52C450(*action->ownerSession, 214, recipient->x));
     }
