@@ -904,6 +904,10 @@ YobiAction* NewBattleEffect_41CD00(
                 action->imageNo = 110474;
                 const bool hasDevice = render::HasLegacy3DDevice_44B610() != 0;
                 action->flags |= hasDevice ? YobiActionFlag_ForceAlpha80 : YobiActionFlag_SkipDrawWhenParityZero;
+                // 角色首帧尚未就绪时沿用上面的角色坐标，仍须挂接特效并通知动作 162 结束。
+                if (source->graphicIndex < 0 || source->graphicIndex >= resource::gMaxGraphicCount) {
+                    break;
+                }
                 const std::int32_t halfWidth = render::ReadGraphicDxWidth(source->graphicIndex) / 2;
                 const std::int32_t randomX = platform::RandomRange_46FAF0(0, halfWidth);
                 const std::int32_t quarterWidth = render::ReadGraphicDxWidth(source->graphicIndex) / 4;
