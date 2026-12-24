@@ -982,7 +982,7 @@ YobiAction* NewBattleEffect_41CD00(
     return action;
 }
 
-// BSTL01：会话内共用相位先推进/15和0反向；X外Y内100格，每格fresh相位，返回末结果。
+// BSTL01：会话共用相位在15和0反向。按列铺满窗口，每格重读相位，返回末次绘制结果。
 // 原函数：0x0041E890。
 std::int32_t DrawBattleTiledEffect_41E890(session::ClientSession& session, const std::int32_t type)
 {
@@ -1028,8 +1028,8 @@ void UpdateBattleTiledEffect_41E920(YobiAction* const action)
             action->value1D4 = 0;
         }
     }
-    for (std::int32_t x = 0; x < 640; x += 64) {
-        for (std::int32_t y = 0; y < 480; y += 48) {
+    for (std::int32_t x = 0; x < platform::gWindowWidth; x += 64) {
+        for (std::int32_t y = 0; y < platform::gWindowHeight; y += 48) {
             const std::int32_t type = action->phase;
             const std::int32_t phase = action->field58;
             const std::int32_t image = kBattleTiledEffectImages553A74[type * 16 + phase];
@@ -2768,8 +2768,8 @@ YobiAction* NewBattleScreenEffect_421610(YobiAction* const source, const std::in
 void UpdateBattleScreenEmitter_4216B0(YobiAction* const action)
 {
     if ((static_cast<std::uint8_t>(action->phase) & 7u) == 0) {
-        const std::int32_t y = platform::Rand16() % 480;
-        const std::int32_t x = platform::Rand16() % 640;
+        const std::int32_t y = platform::Rand16() % platform::gWindowHeight;
+        const std::int32_t x = platform::Rand16() % platform::gWindowWidth;
         static_cast<void>(NewBattleScreenEffect_421610(action, x, y));
     }
     const std::int32_t phase = action->phase - 1;
