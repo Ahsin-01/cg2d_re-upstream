@@ -1384,7 +1384,7 @@ void TakeBattleMSkillTargets_426FC0(
     std::uint32_t selfFlags = 0;
     std::int32_t selfAmount = 0;
     std::int32_t selfFirstImage = 0;
-    std::int32_t selfSecondImage;
+    std::int32_t selfSecondImage = 0;
     std::int32_t redirectPosition = 0; // selfFlags的0x200分支先解析，尾部恢复同一标志后才读取。
     std::array<std::int32_t, 2> selfFirstImages {};
     std::array<std::int32_t, 2> selfSecondImages {};
@@ -1575,22 +1575,13 @@ void TakeBattleMSkillTargets_426FC0(
             YobiAction* const targetEffectActor = scene->ownerSession->WorldScene().battle.allEntries[targetEffectPosition];
             AppendBattleEffect_439400(
                 targetEffectActor, {targetEffectPosition, targetEffectFlags, tailAmount, targetEffectImage});
-            // 原436719读取普通目标附图数组，并非刚保存的自身数组。
-            std::int32_t imageIndex = 0;
-            for (std::int32_t index = 0; index < 2; ++index) {
-                if (firstImages[index] > 0) {
-                    imageIndex = index;
-                    break;
-                }
+            // 自身命中延后结算，普通目标的坐骑和挂件可能来自另一条破装记录。
+            if ((targetEffectFlags & BattleResultFlag_HasAuxiliaryGraphics) != 0) {
+                const std::int32_t gear = selfFirstImages[0] <= 0 && selfFirstImages[1] > 0
+                    ? selfFirstImages[1] : selfFirstImages[0];
+                AppendBattleAuxEffects_43BC10(targetEffectActor, targetEffectPosition,
+                    targetEffectFlags, selfFirstImage, selfSecondImage, gear);
             }
-            const std::int32_t finalAuxImage = firstImages[imageIndex];
-            const std::int32_t finalAuxSecondImage = secondImage;
-            const std::int32_t finalAuxFirstImage = firstImage;
-            const std::uint32_t finalAuxFlags = scene->ownerSession->WorldScene().battle.mResultFlags;
-            const std::int32_t finalAuxTargetPosition = scene->ownerSession->WorldScene().battle.mTargetPosition;
-            YobiAction* const finalAuxTarget = scene->ownerSession->WorldScene().battle.allEntries[finalAuxTargetPosition];
-            AppendBattleAuxEffects_43BC10(finalAuxTarget, finalAuxTargetPosition,
-                finalAuxFlags, finalAuxFirstImage, finalAuxSecondImage, finalAuxImage);
             AppendBattleCast_4392A0(scene, scene->ownerSession->WorldScene().battle.allEntries[scene->ownerSession->WorldScene().battle.mTargetPosition], BattleAction_ApplyFollowupHit);
             AppendBattleEffectList_4393A0(scene->ownerSession->WorldScene().battle.allEntries[scene->ownerSession->WorldScene().battle.mCasterPosition], -1, 0, 0);
             AppendBattleCast_4392A0(scene, scene->ownerSession->WorldScene().battle.allEntries[scene->ownerSession->WorldScene().battle.mCasterPosition], BattleAction_AdvanceEffectAndCast);
