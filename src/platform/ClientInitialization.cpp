@@ -116,7 +116,7 @@ static std::int32_t FadeInLoading_458390(session::ClientSession& session)
     bool keepRunning = true;
     for (;;) {
         if (PumpWindowMessages() == 0) {
-            static_cast<void>(ShutdownClient_457A40());
+            ShutdownClient_457A40();
             return 0;
         }
         if (firstFrame) {
@@ -152,7 +152,7 @@ static std::int32_t FadeOutLoading_4585F0(session::ClientSession& session)
     bool keepRunning = true;
     for (;;) {
         if (PumpWindowMessages() == 0) {
-            static_cast<void>(ShutdownClient_457A40());
+            ShutdownClient_457A40();
             return 0;
         }
         if (firstFrame) {
@@ -179,7 +179,7 @@ static std::int32_t FadeOutLoading_4585F0(session::ClientSession& session)
 // 原函数：0x004576B0。
 int InitializeClient_4576B0(session::ClientSession& session)
 {
-    static_cast<void>(ResetSystemLog_44B5A0());
+    ResetSystemLog_44B5A0();
     const std::int8_t rendererResult = render::RendererInit_44B630();
     if (rendererResult != 0) {
         ShowWideMessage(L"DirectDraw初期化失败。", kConfirmCaption, kErrorMessageFlags);
@@ -269,7 +269,7 @@ int InitializeClient_4576B0(session::ClientSession& session)
     }
 
     login::detail::AppendSystemLog_44B5C0(L"initAutoMapColor Start");
-    static_cast<void>(resource::LoadAutoMapColor_45A130(resource::gGraphicInfoPaths));
+    resource::LoadAutoMapColor_45A130(resource::gGraphicInfoPaths);
     login::detail::AppendSystemLog_44B5C0(L"t_music_init Start");
     static_cast<void>(audio::InitializeAudio_5241A0(session));
     static_cast<void>(cg::audio::InitializeMusic_454C30(session, gLegacyWindow));
@@ -285,7 +285,7 @@ int InitializeClient_4576B0(session::ClientSession& session)
     }
     render::gRenderQueueMode103CF10 = 1;
     login::detail::AppendSystemLog_44B5C0(L"initGame OK");
-    static_cast<void>(ui::detail::WindowRuntime_Initialize(session));
+    ui::detail::WindowRuntime_Initialize(session);
     return script::InitializeLua(session) ? 1 : 0;
 }
 
@@ -310,7 +310,7 @@ static bool InitializeAdditionalClientSession(session::ClientSession& session)
     session.WorldScene().sceneType = 1;
     session.WorldScene().sceneState = 0;
     session.WorldScene().pendingSceneType = -1;
-    static_cast<void>(ui::detail::WindowRuntime_Initialize(session));
+    ui::detail::WindowRuntime_Initialize(session);
     return script::InitializeLua(session);
 }
 

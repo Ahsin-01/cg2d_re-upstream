@@ -504,12 +504,12 @@ static std::int32_t WindowBank_Draw(WindowInstance& callbackWindow, const std::i
             } else {
                 const std::uint8_t externalIndex = static_cast<std::uint8_t>(
                     static_cast<std::uint8_t>(index) - 100);
-                static_cast<void>(WindowTrade_DrawRemotePetTooltip(*callbackWindow.ownerSession, x, 0, externalIndex));
+                WindowTrade_DrawRemotePetTooltip(*callbackWindow.ownerSession, x, 0, externalIndex);
             }
         } else {
             const std::int32_t page = std::bit_cast<std::int32_t>(WindowRuntime_States(*callbackWindow.ownerSession)[WindowId_Bank].value20);
             if (preview >= 100) {
-                static_cast<void>(WindowItem_DrawDescriptionTooltip(*callbackWindow.ownerSession, preview - 100, page));
+                WindowItem_DrawDescriptionTooltip(*callbackWindow.ownerSession, preview - 100, page);
             } else {
                 static_cast<void>(WindowItem_DrawEquipmentTooltip(*callbackWindow.ownerSession, preview, page));
             }
@@ -1426,7 +1426,7 @@ static std::int32_t WindowBank_HandleOwnPetRow(WindowInstance& callbackWindow, c
         consumed = 1;
     } else if (hover && (events & MouseFlag_LDownEvent) != 0) {
         if (used != 0) {
-            static_cast<void>(WindowPetDrag_Start(*callbackWindow.ownerSession, petIndex, 1));
+            WindowPetDrag_Start(*callbackWindow.ownerSession, petIndex, 1);
             static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         }
         consumed = 1;
@@ -1547,7 +1547,7 @@ static std::int32_t WindowBank_HandleStoredPetRow(WindowInstance& callbackWindow
         consumed = 1;
     } else if (hover && (events & MouseFlag_LDownEvent) != 0) {
         if (used != 0) {
-            static_cast<void>(WindowPetDrag_Start(*callbackWindow.ownerSession, petIndex + 100, 1));
+            WindowPetDrag_Start(*callbackWindow.ownerSession, petIndex + 100, 1);
             static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         }
         consumed = 1;

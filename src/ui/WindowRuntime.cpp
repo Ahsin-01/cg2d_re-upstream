@@ -736,14 +736,13 @@ std::int32_t WindowItem_ResetItemDrag(session::ClientSession& session)
 }
 
 // 原函数：0x004FB920。
-std::int32_t WindowItem_CancelMatchingItemDrag(session::ClientSession& session, const std::int32_t index)
+void WindowItem_CancelMatchingItemDrag(session::ClientSession& session, const std::int32_t index)
 {
     auto& interaction = session.UiFrame().native.interaction;
     const std::int32_t previous = interaction.dragItemIndex;
     if (previous >= 0 && previous == index) {
-        return WindowItem_ResetItemDrag(session);
+        static_cast<void>(WindowItem_ResetItemDrag(session));
     }
-    return previous;
 }
 
 // IDE01：原21条；原signed三区间及S32 1/2/3/0保持，正确正文保，四CALL/全部消费者与运行待。
@@ -1060,11 +1059,11 @@ static void WindowPetDrag_Handle(
 }
 
 // 原函数：0x0048C130。
-std::int32_t WindowPetDrag_Start(session::ClientSession& session, const std::int32_t sourceIndex, const std::int32_t mode)
+void WindowPetDrag_Start(session::ClientSession& session, const std::int32_t sourceIndex, const std::int32_t mode)
 {
     auto& interaction = session.UiFrame().native.interaction;
     interaction.petDragMode = mode;
-    return WindowDrag_Start(session, 3, sourceIndex, WindowPetDrag_Handle);
+    static_cast<void>(WindowDrag_Start(session, 3, sourceIndex, WindowPetDrag_Handle));
 }
 
 // IDE01：原189条；动作及两点击BYTE/三descriptor持址明确，两fresh分类/取消后绘制保持，完整owner及运行待。
@@ -1384,7 +1383,7 @@ std::int32_t WindowRuntime_ButtonClose(WindowInstance& callbackWindow, const Ele
 }
 
 // 原0x004FBA30：UTF-16色码分段与即时测宽；正文使用动态宽字符串。
-std::int32_t WindowItem_SplitTooltipLines(
+void WindowItem_SplitTooltipLines(
     session::ClientSession& session,
     std::int32_t x, const std::int32_t y, const std::uint8_t renderMode,
     const std::int32_t fontType, std::int8_t color, std::wstring_view text,
@@ -1417,12 +1416,12 @@ std::int32_t WindowItem_SplitTooltipLines(
             color = static_cast<std::int8_t>(digit);
         }
     }
-    return render::DrawText_456780(
+    static_cast<void>(render::DrawText_456780(
         std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(x)),
         std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y)),
         renderMode, static_cast<std::int8_t>(render::ResolveFontId(fontType)),
         std::bit_cast<std::int8_t>(static_cast<std::uint8_t>(interaction.tooltipColor)),
-        text, value7, marker);
+        text, value7, marker));
 }
 
 // TDR01：原48B810完整108条；层5清尾/题目/逐行颜色/可选footer后背景入队，原坐标截断及真实返回保持。
@@ -1457,10 +1456,10 @@ static std::int32_t WindowItem_DrawTooltipLines(
                 std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y));
             const std::int32_t shortX =
                 std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(x));
-            static_cast<void>(WindowItem_SplitTooltipLines(
+            WindowItem_SplitTooltipLines(
                 session,
                 shortX + 10, shortY + lineY + 22, 5, 12,
-                static_cast<std::int8_t>(interaction.tooltipColor), contents, 0, 0));
+                static_cast<std::int8_t>(interaction.tooltipColor), contents, 0, 0);
         }
         lineY += 13;
     }
@@ -2505,9 +2504,9 @@ std::int32_t WindowItem_DrawEquipmentTooltip(session::ClientSession& session, co
     return WindowItem_DrawTooltip(session, x, y, title.c_str(), titleColor, lines, 8, nullptr, 0);
 }
 
-// SPD01：原48B350完整65条；W32标题字段、四次鼠标CryptInt原序和八行描述/真实返回保持。
+// SPD01：原48B350完整65条；保留W32标题字段、四次鼠标CryptInt读取顺序及八行描述。
 // 原函数：0x0048B350。
-std::int32_t WindowItem_DrawDescriptionTooltip(session::ClientSession& session, const std::int32_t index, const std::int32_t page)
+void WindowItem_DrawDescriptionTooltip(session::ClientSession& session, const std::int32_t index, const std::int32_t page)
 {
     auto& interaction = session.UiFrame().native.interaction;
     auto& storage = session.UiFrame().native.storage;
@@ -2533,7 +2532,7 @@ std::int32_t WindowItem_DrawDescriptionTooltip(session::ClientSession& session, 
     const auto* const lines = record->description.data() + page * 8;
     const std::int16_t x = std::bit_cast<std::int16_t>(interaction.tooltipX);
     const std::int16_t y = std::bit_cast<std::int16_t>(interaction.tooltipY);
-    return WindowItem_DrawTooltip(session, x, y, title.c_str(), titleColor, lines, 8, nullptr, 0);
+    static_cast<void>(WindowItem_DrawTooltip(session, x, y, title.c_str(), titleColor, lines, 8, nullptr, 0));
 }
 
 // 原函数：0x0048B750。
@@ -3016,7 +3015,7 @@ static void WindowRuntime_ToggleShortcutWindow(session::ClientSession& session, 
 static void WindowRuntime_PlayShortcutEmote(session::ClientSession& session, const std::int32_t action, const std::int32_t selected)
 {
     world::RequestPlayerEmote_4FA8E0(session, action);
-    static_cast<void>(WindowEmote_Select(session, selected));
+    WindowEmote_Select(session, selected);
     static_cast<void>(audio::PlaySe_52C450(session, 51, 320));
 }
 
@@ -3422,12 +3421,12 @@ static void WindowRuntime_OpenNormalScene(session::ClientSession& session)
 }
 
 // 原函数：0x004705D0。
-std::int32_t WindowRuntime_Initialize(session::ClientSession& session)
+void WindowRuntime_Initialize(session::ClientSession& session)
 {
     static_cast<void>(WindowChat_ResetState(session));
     static_cast<void>(WindowRuntime_LoadSettings(session));
     WindowRuntime_ClearSavedWindowMarkers(session);
-    return world::detail::LoadProfileCategoryFile_534910(session);
+    static_cast<void>(world::detail::LoadProfileCategoryFile_534910(session));
 }
 
 // 原函数：0x004923D0。
@@ -4550,7 +4549,7 @@ std::int32_t WindowRuntime_Update(session::ClientSession& session)
         }
     }
     WindowRuntime_ProcessShortcuts(session);
-    static_cast<void>(input::ProcessPresetHotkeys_44B340(session));
+    input::ProcessPresetHotkeys_44B340(session);
     const std::int32_t phase = pointer.phase;
     pointer.currentWindowId = 0;
     if (phase == 1
@@ -4566,7 +4565,7 @@ std::int32_t WindowRuntime_Update(session::ClientSession& session)
 }
 
 // 原函数：0x00504120。
-std::int32_t WindowRuntime_Render(session::ClientSession& session)
+void WindowRuntime_Render(session::ClientSession& session)
 {
     auto& inventory = session.UiFrame().native.inventory;
     auto& skillOperation = session.UiFrame().native.skillOperation;
@@ -4581,7 +4580,7 @@ std::int32_t WindowRuntime_Render(session::ClientSession& session)
         occupancy[7] = decreased;
         WindowSkill_SyncStates(session);
     }
-    return WindowRuntime_Update(session);
+    static_cast<void>(WindowRuntime_Update(session));
 }
 
 // WPL01：七类载荷创建/owner与动画现场源槽，见doc/cg2d_window_payload_creation_spec.md。

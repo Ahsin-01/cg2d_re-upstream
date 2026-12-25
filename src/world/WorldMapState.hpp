@@ -76,9 +76,9 @@ std::int32_t __cdecl HandleMapChangeReply_5093F0(cg::network::CgConnection& netw
     std::int32_t a13); // 原 [0x5093F0,0x509548)，地图保存及场景状态发布。
 // 原函数：0x00509550。
 std::int32_t __cdecl HandleMapNameReply_509550(cg::network::CgConnection& networkConnection, char* payload); // PTR01：原完整回复，地图名整词/状态/尾字节及解析持值顺序保持。
-// 原 46C760：按地图模式和重建标志提交同一窗口，返回完整绘制结果。
-std::int32_t DrawCurrentAutoMap_46C760(session::ClientSession& session, std::int32_t x, std::int32_t y,
-    bool submitPixels = true); // 后台保留缓存生产，未提交像素返回0；队列消费者不消费结果。
+// 原 46C760：按地图模式和重建标志提交同一窗口。
+void DrawCurrentAutoMap_46C760(session::ClientSession& session, std::int32_t x, std::int32_t y,
+    bool submitPixels = true); // 后台仍更新缓存，仅前台提交像素。
 // 原 [46CF60,46D9B9)：完整两路地图绘制；参数只控制普通地图标记，重建场景10实传0。
 void __cdecl DrawMapScene_46CF60(session::ClientSession& session, std::int32_t value);
 // 原函数：0x0046CF00。
@@ -172,11 +172,11 @@ void __cdecl InitializeMapSceneResources_46DA80(
     std::int32_t a3,
     std::uint32_t a4); // 原 [0x46DA80,0x46DAF5)，音频重置与模式分支。
 // 原函数：0x0046DB00。
-std::int32_t __cdecl LoadCutMapData_46DB00(session::ClientSession& session, std::int32_t selected); // 原 [0x46DB00,0x46DC55)，.cut 加载器。
+void __cdecl LoadCutMapData_46DB00(session::ClientSession& session, std::int32_t selected); // 原 [0x46DB00,0x46DC55)，.cut 加载器。
 // 原函数：0x0046DC60。
 void __cdecl ResetCutMapData_46DC60(session::ClientSession& session); // 原 [0x46DC60,0x46DC85)，先整块清零再逐项写哨兵。
 // 原函数：0x0046DC90。
-std::int32_t __cdecl LoadAutoMapColorData_46DC90(session::ClientSession& session, std::int32_t selected); // 原 [0x46DC90,0x46DD35)，.aut 加载器。
+void __cdecl LoadAutoMapColorData_46DC90(session::ClientSession& session, std::int32_t selected); // 原 [0x46DC90,0x46DD35)，.aut 加载器。
 // 原函数：0x0046A9E0。
 std::int32_t __cdecl ResetPendingPathEvent_46A9E0(session::ClientSession& session);         // 原 [0x46A9E0,0x46A9F4)，清三槽、返回 0。
 // 原函数：0x0046AA00。
@@ -186,7 +186,7 @@ void __cdecl PopPlayerMovementPath_46BC90(session::ClientSession& session);     
 // 原函数：0x0046ABD0。
 void __cdecl QueueNextMovementDirections_46ABD0(session::ClientSession& session);                // 原 [0x46ABD0,0x46AC0A)，最多搬运两项方向。
 // 原函数：0x0046AC10。
-std::uint16_t SendPendingMovementDirections_46AC10(session::ClientSession& session); // 方向文本生成/发送，仅承接原AX返回位型。
+void SendPendingMovementDirections_46AC10(session::ClientSession& session); // 生成方向文本，按组队标志决定是否发送。
 // 原函数：0x0046B370。
 void TurnPlayerTowardCursorTarget_46B370(session::ClientSession& session); // 目标格转向，保留重复CryptInt读取与独立500ms节流。
 // 原函数：0x0046BCF0。
@@ -227,7 +227,7 @@ std::int32_t __cdecl CheckMapRectangleCrcAndRequest_469290(
 // 原函数：0x0051D6F0。
 void __cdecl ApplyPendingMapPaletteReply_51D6F0(session::ClientSession& session); // PTR01：原完整消费，原-1/非负分支、调色板副作用后发布保持。
 // 原函数：0x00469030。
-std::int32_t __cdecl LoadAndDrawMapTiles_469030(session::ClientSession& session); // 原 [0x469030,0x4691C9)，地图装载、第四平面与斜向绘制。
+void __cdecl LoadAndDrawMapTiles_469030(session::ClientSession& session); // 原 [0x469030,0x4691C9)，地图装载、第四平面与斜向绘制。
 // 原 46C840：三平面窗口读取及两类地图颜色生产；不改变玩家坐标。
 std::int32_t LoadAutoMapWindow_46C840(session::ClientSession& session, std::int32_t floor, std::int32_t playerX, std::int32_t playerY);
 // 原469020仅传标记参数1；43CB10完成战斗背景快照并更新5ABCD8。
@@ -301,7 +301,7 @@ std::int32_t __cdecl AdvanceMapClusterParticlesCycles_46E940(session::ClientSess
 // 原函数：0x0046EBB0。
 std::int32_t __cdecl AdvanceMapStreakParticlesCycles_46EBB0(session::ClientSession& session, std::int32_t cycles); // 原 0x46EBB0；多轮 kind 1 更新。
 // 原函数：0x0046E4C0。
-std::int32_t __cdecl AdvanceMapParticleCycles_46E4C0(session::ClientSession& session, std::int32_t cycles); // 原 0x46E4C0；双效果更新，透传后者返回。
+void __cdecl AdvanceMapParticleCycles_46E4C0(session::ClientSession& session, std::int32_t cycles); // 原 0x46E4C0；依次推进两种粒子效果。
 // 原函数：0x0046ED50。
 void UpdateMapFlutterParticles_46ED50(session::ClientSession& session); // 原 0x46ED50；kind 4 创建与活动链更新，返回无统一合同。
 // 原函数：0x0046E4A0。
@@ -309,7 +309,7 @@ void UpdateMapEffects_46E4A0(session::ClientSession& session); // 原 0x46E4A0�
 // 原函数：0x0046F1D0。
 void UpdateDirectionalMapEffects_46F1D0(session::ClientSession& session); // 原 0x46F1D0；kind 6/7/8 生成、推进、入队与回收。
 // 原函数：0x00440FF0。
-std::int32_t DrawObservationTravelBackground_440FF0(session::ClientSession& session); // 原 0x440FF0；按窗口铺排，640×480 为 100 项。
+void DrawObservationTravelBackground_440FF0(session::ClientSession& session); // 原 0x440FF0；按窗口铺排，640×480 为 100 项。
 // 原函数：0x0046E0D0。
 void __cdecl ConfigureDirectionalMapEffects_46E0D0(session::ClientSession& session, std::int32_t mask, std::int32_t value); // 原 0x46E0D0；场景效果配置。
 // 原函数：0x0046F160。
@@ -323,7 +323,7 @@ MapEffectRecord* CreateDirectionalMapEffect_46F090(
 // 原函数：0x0046F000。
 std::int32_t __cdecl ApplyMapCameraDeltaToEffectOffset_46F000(session::ClientSession& session, std::int32_t* x, std::int32_t* y); // 原 0x46F000；投影偏移增量。
 // 原函数：0x00469C90。
-std::uint8_t UpdateWorldMapInputAndMovement_469C90(session::ClientSession& session); // 完整移动输入、目标交互与普通/跟随分流。
+void UpdateWorldMapInputAndMovement_469C90(session::ClientSession& session); // 完整移动输入、目标交互与普通/跟随分流。
 // 原函数：0x0046F680。
 std::uint8_t UpdateMapMouseTargetAndButtons_46F680(session::ClientSession& session); // 完整鼠标目标格投影/绘制与四种事件生产。
 // 原函数：0x0046A990。

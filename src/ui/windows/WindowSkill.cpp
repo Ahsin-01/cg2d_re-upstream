@@ -81,7 +81,7 @@ static void WindowSkill_HandleDrag(
     std::int32_t message, std::int32_t unused, std::int32_t sourceIndex); // kind4拖动，仅message0推进。
 
 // 原函数：0x004797A0。
-static std::int32_t WindowSkill_StartDrag(session::ClientSession& session, std::int32_t sourceIndex); // 安装479700并透传返回。
+static void WindowSkill_StartDrag(session::ClientSession& session, std::int32_t sourceIndex); // 安装479700拖动回调。
 
 // 原函数：0x00479C80。
 static void WindowSkill_ShowTechniques(session::ClientSession& session, WindowInstance* window, std::int32_t pairIndex); // 切技术模式，负参数保留原技能。
@@ -735,9 +735,9 @@ static void WindowSkill_HandleDrag(
 }
 
 // 原函数：0x004797A0。
-static std::int32_t WindowSkill_StartDrag(session::ClientSession& session, const std::int32_t sourceIndex)
+static void WindowSkill_StartDrag(session::ClientSession& session, const std::int32_t sourceIndex)
 {
-    return WindowDrag_Start(session, 4, sourceIndex, WindowSkill_HandleDrag);
+    static_cast<void>(WindowDrag_Start(session, 4, sourceIndex, WindowSkill_HandleDrag));
 }
 
 // 原函数：0x0047B820。
@@ -782,7 +782,7 @@ static std::int32_t WindowSkill_HandleSkillRow(WindowInstance& callbackWindow, c
             consumed = 1;
         }
     } else if ((events & MouseFlag_Hover) != 0 && (events & MouseFlag_RDownEvent) != 0 && operations.skillCount == 0) {
-        static_cast<void>(WindowSkill_StartDrag(*callbackWindow.ownerSession, pairIndex));
+        WindowSkill_StartDrag(*callbackWindow.ownerSession, pairIndex);
         static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         consumed = 1;
     }

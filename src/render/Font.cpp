@@ -430,7 +430,7 @@ void ResetFontGlyphCache() noexcept
 // 原[456190,456528)；先保证0号兜底，再按 cgmsv.yml 的 Fonts 注册字体。
 std::int32_t InitializeFont_456190(const std::int32_t)
 {
-    static_cast<void>(ReleaseFont_456530());
+    ReleaseFont_456530();
     gFontSession = std::make_unique<FontSession>();
     auto resource = std::make_unique<FontResource>();
     resource->metrics = kFallbackFontMetrics;
@@ -457,12 +457,11 @@ std::int32_t InitializeFont_456190(const std::int32_t)
 }
 
 // 原[456530,456554)；FC01先清图集，再销毁字体和私有集合，最后关闭GDI+。
-std::int32_t ReleaseFont_456530()
+void ReleaseFont_456530()
 {
     ResetFontGlyphCache();
     gFonts.clear();
     gFontSession.reset();
-    return 0;
 }
 
 static bool RenderGlyphChain(const std::uint32_t headToken, FontGlyphCache& cache, const TexturePass pass)

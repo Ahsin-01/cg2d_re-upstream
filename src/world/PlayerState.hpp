@@ -129,7 +129,7 @@ cg::yobi::YobiAction* ReadPetMapAction(session::ClientSession& session, std::int
 std::uint16_t ReadPetMapFlags(session::ClientSession& session, std::int16_t index) noexcept; // 原FF02E0五槽W16占用，名单按完整非零判断。
 std::uint32_t ReadPetMapObjectIndex(session::ClientSession& session, std::int16_t index) noexcept;
 // 原函数：0x00519EC0。
-std::uint32_t SetPlayerMapCoordinates_519EC0(session::ClientSession& session, std::int32_t x, std::int32_t y); // 透传468330。
+void SetPlayerMapCoordinates_519EC0(session::ClientSession& session, std::int32_t x, std::int32_t y); // 调用 468330 更新地图位置。
 // 原函数：0x0051BEE0。
 void SuspendPlayerForObservation_51BEE0(session::ClientSession& session); // 观察处理置FDA88E的0x80，复用flags18C高W16。
 // 原函数：0x0051C0D0。

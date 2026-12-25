@@ -708,7 +708,7 @@ static std::int32_t WindowCrystalExchangeShop_Draw(WindowInstance& callbackWindo
     const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
     for (std::int32_t row = 0; row < 4; ++row) {
         if (!line->text.empty()) {
-            static_cast<void>(WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0));
+            WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
         }
         ++line;
         y += 10;

@@ -187,13 +187,13 @@ std::uint8_t* EncodeProtocolBase62_517730(
     return destination;
 }
 
-// 原 [0x50E6C0,0x50E6D8)：只转发后三个 W32 参数，透传空间音频生产者返回。
-std::int32_t __cdecl HandleSpatialSoundSourceReply_50E6C0(cg::network::CgConnection& connection,
+// 原 [0x50E6C0,0x50E6D8)：转发后三个 W32 参数到空间音频生产者。
+void __cdecl HandleSpatialSoundSourceReply_50E6C0(cg::network::CgConnection& connection,
     const std::int32_t index,
     const std::int32_t sourceX,
     const std::int32_t sourceY)
 {
-    return audio::UpdateNearestSpatialSoundSource_52CDE0(connection.Owner(), index, sourceX, sourceY);
+    static_cast<void>(audio::UpdateNearestSpatialSoundSource_52CDE0(connection.Owner(), index, sourceX, sourceY));
 }
 
 // 原 [0x50CF60,0x50CF6A)：直接发布完整第二参数。
@@ -369,23 +369,23 @@ void HandleMapActorTransitionReply_50DD80(cg::network::CgConnection& connection,
 }
 
 // 原函数：0x0050E830。
-std::int32_t HandleGuildMailResetReply_50E830(cg::network::CgConnection& connection)
+void HandleGuildMailResetReply_50E830(cg::network::CgConnection& connection)
 {
     const std::uint32_t state = connection.Owner().WorldScene().gameplayRepliesSuppressed;
     if (state != 0) {
-        return std::bit_cast<std::int32_t>(state);
+        return;
     }
     cg::world::detail::ClearCurrentCharacterGuildMail_5194C0(connection.Owner());
-    return cg::world::detail::SaveGuildMailFile_519550(connection.Owner());
+    static_cast<void>(cg::world::detail::SaveGuildMailFile_519550(connection.Owner()));
 }
 
-// GMR01：原gate位型早退/记录五域重置→活动计数发布→同key邮件删除，原完整S32返回保。
+// GMR01：门禁通过后重置记录五域，发布活动计数，再删除同 key 邮件。
 // 原函数：0x0050F130。
-std::int32_t HandleGuildMemberRemovalReply_50F130(cg::network::CgConnection& connection, const std::int32_t key)
+void HandleGuildMemberRemovalReply_50F130(cg::network::CgConnection& connection, const std::int32_t key)
 {
     const std::uint32_t gate = connection.Owner().WorldScene().gameplayRepliesSuppressed;
     if (gate != 0) {
-        return std::bit_cast<std::int32_t>(gate);
+        return;
     }
     const std::int32_t index = cg::world::FindActiveOrderedRecordIndex_5195C0(connection.Owner(), key);
     if (index >= 0 && static_cast<std::size_t>(index) < connection.Owner().WorldScene().guild.orderedRecords.size()) {
@@ -398,7 +398,7 @@ std::int32_t HandleGuildMemberRemovalReply_50F130(cg::network::CgConnection& con
     }
     connection.Owner().WorldScene().guild.orderedRecordCount =
         cg::world::CountRecordsValue08EqualOne_50EF50(connection.Owner());
-    return world::detail::DeleteGuildMailEntry_5194F0(connection.Owner(), key);
+    static_cast<void>(world::detail::DeleteGuildMailEntry_5194F0(connection.Owner(), key));
 }
 
 // GMR01：原字段/反转义→持有排序index→生产→外部记录名通知→存档/SE63/消息，四参未读边界保。

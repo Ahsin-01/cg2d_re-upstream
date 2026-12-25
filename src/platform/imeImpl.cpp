@@ -180,11 +180,11 @@ std::int32_t IsImeKeyboardLayout_459090() noexcept
 }
 
 // 原函数：0x004590A0。
-std::int32_t ResetImeOpenStatus_4590A0(session::ClientSession& session) noexcept
+void ResetImeOpenStatus_4590A0(session::ClientSession& session) noexcept
 {
     const std::int32_t isIme = IsImeKeyboardLayout_459090();
     if (isIme != 1) {
-        return isIme;
+        return;
     }
 
     const std::uintptr_t closeContext = session.UiFrame().ime.context;
@@ -193,11 +193,9 @@ std::int32_t ResetImeOpenStatus_4590A0(session::ClientSession& session) noexcept
         FALSE));
 
     const std::uintptr_t openContext = session.UiFrame().ime.context;
-    const BOOL result = ImmSetOpenStatus(
+    static_cast<void>(ImmSetOpenStatus(
         reinterpret_cast<HIMC>(openContext),
-        TRUE);
-    static_assert(sizeof(result) == sizeof(std::int32_t));
-    return std::bit_cast<std::int32_t>(result);
+        TRUE));
 }
 
 // HWT01：这是4731E0共用尾的窄平台helper；保IME查询、256B未用键表采样和描述借用顺序。

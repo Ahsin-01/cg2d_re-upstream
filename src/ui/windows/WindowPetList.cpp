@@ -703,7 +703,7 @@ static std::int32_t WindowPetList_HandleButtons(WindowInstance& callbackWindow, 
         } else if ((events & MouseFlag_Hover) != 0 && (events & MouseFlag_RDownEvent) != 0) {
             const std::int16_t selected = petIndex(row);
             if ((*callbackWindow.ownerSession->WorldScene().petRecords)[selected].used != 0) {
-                static_cast<void>(WindowPetDrag_Start(*callbackWindow.ownerSession, selected, 0));
+                WindowPetDrag_Start(*callbackWindow.ownerSession, selected, 0);
                 static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
             }
         }

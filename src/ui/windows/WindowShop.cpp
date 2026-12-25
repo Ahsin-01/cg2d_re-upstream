@@ -211,7 +211,7 @@ static void WindowShop_HandleSaleDrag(
     std::int32_t message, std::int32_t unused, std::int32_t sourceIndex); // kind9出售拖动生命周期。
 
 // 原函数：0x004B6DA0。
-static std::int32_t WindowShop_StartSaleDrag(session::ClientSession& session, std::int32_t sourceIndex); // 透传kind9注册返回。
+static void WindowShop_StartSaleDrag(session::ClientSession& session, std::int32_t sourceIndex); // 注册类型9的出售拖动回调。
 
 // 原函数：0x004BC150。
 static void WindowShop_RemoveSaleSelection(session::ClientSession& session, WindowInstance* currentWindow); // 三次读取来源，撤销选择并刷新窗口53。
@@ -518,9 +518,9 @@ static void WindowShop_HandleSaleDrag(
 }
 
 // 原函数：0x004B6DA0。
-static std::int32_t WindowShop_StartSaleDrag(session::ClientSession& session, const std::int32_t sourceIndex)
+static void WindowShop_StartSaleDrag(session::ClientSession& session, const std::int32_t sourceIndex)
 {
-    return WindowDrag_Start(session, 9, sourceIndex, &WindowShop_HandleSaleDrag);
+    static_cast<void>(WindowDrag_Start(session, 9, sourceIndex, &WindowShop_HandleSaleDrag));
 }
 
 // 原函数：0x004BC150。
@@ -3278,7 +3278,7 @@ static std::int32_t WindowShop_HandleSaleSelection(WindowInstance& callbackWindo
     }
     if (hover && std::bit_cast<std::int8_t>(shop.selectedSlots[row]) >= 0
         && (events & MouseFlag_LDownEvent) != 0) {
-        static_cast<void>(WindowShop_StartSaleDrag(*callbackWindow.ownerSession, row));
+        WindowShop_StartSaleDrag(*callbackWindow.ownerSession, row);
         static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         consumed = 1;
     }
@@ -3778,7 +3778,7 @@ static std::int32_t WindowShop_Draw(WindowInstance& callbackWindow, const std::i
     const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
     for (std::int32_t row = 0; row < 4; ++row) {
         if (!line->text.empty()) {
-            static_cast<void>(WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0));
+            WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
         }
         ++line;
         y += 10;

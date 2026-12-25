@@ -13,7 +13,7 @@ std::uint32_t StartCharacterListRequest(network::CgConnection& connection);
 std::int32_t PollCharacterListRequest(network::CgConnection& connection);
 
 // 原 sub_5089B0@[0x5089B0,0x508AE9)；发布角色列表响应并固定处理两组记录。
-std::int32_t HandleCharacterListResponse_5089B0(cg::network::CgConnection& networkConnection,
+void HandleCharacterListResponse_5089B0(cg::network::CgConnection& networkConnection,
     std::int32_t result,
     const char* data);
 

@@ -14,7 +14,7 @@ namespace cg::network { class CgConnection; }
 namespace cg::network::detail {
 
 // 原 [0x50E6C0,0x50E6D8)：忽略 socket 首参，转发后三个 S32 到空间音频生产者。
-std::int32_t __cdecl HandleSpatialSoundSourceReply_50E6C0(cg::network::CgConnection& networkConnection, std::int32_t index,
+void __cdecl HandleSpatialSoundSourceReply_50E6C0(cg::network::CgConnection& networkConnection, std::int32_t index,
     std::int32_t sourceX, std::int32_t sourceY);
 
 // 原 [0x50CF60,0x50CF6A)：忽略网络首参，写共享点数并返回完整值。
@@ -44,10 +44,10 @@ void HandleMapActorTransitionReply_50DD80(cg::network::CgConnection& networkConn
     std::int32_t mode, const char* payload);
 
 // 原 [0x50E830,0x50E844)：共享 W32 非零直接返回，零时清并回写公会邮件。
-std::int32_t HandleGuildMailResetReply_50E830(cg::network::CgConnection& networkConnection);
+void HandleGuildMailResetReply_50E830(cg::network::CgConnection& networkConnection);
 
-// GMR01：原50F130完整gate/五域重置→W16活动统计/W32计数发布→同key公会邮件删除，原返回保。
-std::int32_t HandleGuildMemberRemovalReply_50F130(cg::network::CgConnection& networkConnection, std::int32_t key);
+// GMR01：原50F130完整gate/五域重置→W16活动统计/W32计数发布→同key公会邮件删除。
+void HandleGuildMemberRemovalReply_50F130(cg::network::CgConnection& networkConnection, std::int32_t key);
 // GMR01：原50F190完整字段/反转义/排序index持有，生产后外部记录名通知/保存/SE/消息原序。
 // dispatcher 实际传四参；第一、第四参数未读取。
 void HandleGuildMailReply_50F190(cg::network::CgConnection& networkConnection, std::int32_t key,

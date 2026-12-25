@@ -123,7 +123,7 @@ static std::int32_t WindowItemStorage_Draw(WindowInstance& callbackWindow, const
         if (preview < 100) {
             static_cast<void>(WindowItem_DrawEquipmentTooltip(*callbackWindow.ownerSession, preview, page));
         } else {
-            static_cast<void>(WindowItem_DrawDescriptionTooltip(*callbackWindow.ownerSession, preview - 100, page));
+            WindowItem_DrawDescriptionTooltip(*callbackWindow.ownerSession, preview - 100, page);
         }
     }
     WindowRuntime_DrawCurrent(callbackWindow);

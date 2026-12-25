@@ -101,13 +101,13 @@ static std::int32_t WindowGuildDetails_HasChangedRank(session::ClientSession& se
 static std::int32_t WindowGuildDetails_HasChangedRanks(session::ClientSession& session); // 完整扫描32职级，不首个差异早返。
 
 // 原函数：0x004AFB10。
-static std::int32_t WindowGuildDetails_SubmitName(session::ClientSession& session); // 公会名称变更校验/转义/Ufm类型2发送。
+static void WindowGuildDetails_SubmitName(session::ClientSession& session); // 公会名称变更校验/转义/Ufm类型2发送。
 
 // 原函数：0x004AFC00。
-static std::int32_t WindowGuildDetails_SubmitDescription(session::ClientSession& session); // 公会第二文本变更校验/转义/Ufm类型3发送。
+static void WindowGuildDetails_SubmitDescription(session::ClientSession& session); // 公会第二文本变更校验/转义/Ufm类型3发送。
 
 // 原函数：0x004AFCF0。
-static std::int32_t WindowGuildDetails_SubmitRanks(session::ClientSession& session); // 先验证全体变化文本，再逐条GY发送并恢复聊天。
+static void WindowGuildDetails_SubmitRanks(session::ClientSession& session); // 先验证全体变化文本，再逐条GY发送并恢复聊天。
 
 // 原函数：0x004AF180。
 static void WindowGuildDetails_RefreshReadOnly(WindowInstance* callbackWindow); // 权限分流与只读刷新，原混合返回由caller弃用。
@@ -629,9 +629,9 @@ static std::int32_t WindowGuildDetails_HandleActionButton(WindowInstance& callba
     if ((state & MouseFlag_LDownEvent) != 0) {
         if (graphic) graphic->imageNo = 0x3B56F;
         switch (static_cast<WindowGuildDetailsElementId>(elementId)) {
-        case WindowGuildDetailsElementId::HandleActionButton: static_cast<void>(WindowGuildDetails_SubmitName(*callbackWindow.ownerSession)); break;
-        case WindowGuildDetailsElementId::HandleActionButton_66: static_cast<void>(WindowGuildDetails_SubmitDescription(*callbackWindow.ownerSession)); break;
-        case WindowGuildDetailsElementId::HandleActionButton_73: static_cast<void>(WindowGuildDetails_SubmitRanks(*callbackWindow.ownerSession)); break;
+        case WindowGuildDetailsElementId::HandleActionButton: WindowGuildDetails_SubmitName(*callbackWindow.ownerSession); break;
+        case WindowGuildDetailsElementId::HandleActionButton_66: WindowGuildDetails_SubmitDescription(*callbackWindow.ownerSession); break;
+        case WindowGuildDetailsElementId::HandleActionButton_73: WindowGuildDetails_SubmitRanks(*callbackWindow.ownerSession); break;
         }
         if (graphic) graphic->imageNo = 0x3B56F;
         return 1;
@@ -840,60 +840,60 @@ static std::int32_t WindowGuildDetails_HasChangedRanks(session::ClientSession& s
 }
 
 // 原函数：0x004AFB10。
-static std::int32_t WindowGuildDetails_SubmitName(session::ClientSession& session)
+static void WindowGuildDetails_SubmitName(session::ClientSession& session)
 {
     std::int32_t result = session.UiFrame().native.business.guildDraftCF4018.name604.compare(cg::world::GetGuildName(session));
     if (result == 0) {
-        return result;
+        return;
     }
     result = input::IsValidDelimitedFieldText_476740(session.UiFrame().native.business.guildDraftCF4018.name604);
     if (result == 0) {
-        return result;
+        return;
     }
     result = input::ContainsPipeOrBackslash_45E770(session.UiFrame().native.business.guildDraftCF4018.name604);
     if (result == 1) {
-        return result;
+        return;
     }
     const std::wstring escapedText = input::EscapeTextAndNotify(session.UiFrame().native.business.guildDraftCF4018.name604, 256);
     static_cast<void>(session.Connection().SendGuildTextUpdate(2, escapedText));
     static_cast<void>(audio::PlaySe_52C450(session, 79, 320));
-    return WindowChat_RestoreInput(session);
+    static_cast<void>(WindowChat_RestoreInput(session));
 }
 
 // 原函数：0x004AFC00。
-static std::int32_t WindowGuildDetails_SubmitDescription(session::ClientSession& session)
+static void WindowGuildDetails_SubmitDescription(session::ClientSession& session)
 {
     std::int32_t result = session.UiFrame().native.business.guildDraftCF4018.secondText634.compare(cg::world::GetGuildSecondText(session));
     if (result == 0) {
-        return result;
+        return;
     }
     result = input::IsValidDelimitedFieldText_476740(session.UiFrame().native.business.guildDraftCF4018.secondText634);
     if (result == 0) {
-        return result;
+        return;
     }
     result = input::ContainsPipeOrBackslash_45E770(session.UiFrame().native.business.guildDraftCF4018.secondText634);
     if (result == 1) {
-        return result;
+        return;
     }
     const std::wstring escapedText = input::EscapeTextAndNotify(session.UiFrame().native.business.guildDraftCF4018.secondText634, 256);
     static_cast<void>(session.Connection().SendGuildTextUpdate(3, escapedText));
     static_cast<void>(audio::PlaySe_52C450(session, 79, 320));
-    return WindowChat_RestoreInput(session);
+    static_cast<void>(WindowChat_RestoreInput(session));
 }
 
 // 原函数：0x004AFCF0。
-static std::int32_t WindowGuildDetails_SubmitRanks(session::ClientSession& session)
+static void WindowGuildDetails_SubmitRanks(session::ClientSession& session)
 {
     for (std::int32_t index = 0; index < 32; ++index) {
         const wchar_t* const text = session.UiFrame().native.business.guildDraftCF4018.ranks[index].text.data();
         if (WindowGuildDetails_HasChangedRank(session, index) != 0) {
             const std::int32_t valid = input::IsValidDelimitedFieldText_476740(text);
             if (valid == 0) {
-                return valid;
+                return;
             }
             const std::int32_t rejected = input::ContainsPipeOrBackslash_45E770(text);
             if (rejected == 1) {
-                return rejected;
+                return;
             }
         }
     }
@@ -908,7 +908,7 @@ static std::int32_t WindowGuildDetails_SubmitRanks(session::ClientSession& sessi
             static_cast<void>(audio::PlaySe_52C450(session, 79, 320));
         }
     }
-    return WindowChat_RestoreInput(session);
+    static_cast<void>(WindowChat_RestoreInput(session));
 }
 
 // 原函数：0x004A3950。

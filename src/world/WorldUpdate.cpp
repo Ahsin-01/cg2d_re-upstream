@@ -121,7 +121,7 @@ void Update(session::ClientSession& session)
             session.WorldScene().chatInputHistory = {};
             session.WorldScene().mail.data->category = {};
         }
-        static_cast<void>(platform::ResetImeOpenStatus_4590A0(session));
+        platform::ResetImeOpenStatus_4590A0(session);
         detail::InitializeChatInputAndLog_449DA0(session);
         detail::ResetPendingPathEvent_46A9E0(session);
         detail::InitializeWorldMapState_467F30(session);

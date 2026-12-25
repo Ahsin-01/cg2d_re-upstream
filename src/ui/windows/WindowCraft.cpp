@@ -126,7 +126,7 @@ static void WindowCraft_HandleMaterialDrag(
     std::int32_t message, std::int32_t unused, std::int32_t sourceIndex); // 材料/单选拖动与释放。
 
 // 原函数：0x0047DF30。
-static std::int32_t WindowCraft_StartMaterialDrag(session::ClientSession& session, std::int32_t sourceIndex); // 安装类型10的47DE00拖动回调。
+static void WindowCraft_StartMaterialDrag(session::ClientSession& session, std::int32_t sourceIndex); // 安装类型10的47DE00拖动回调。
 
 // 原函数：0x00482270。
 static std::int32_t WindowCraft_ButtonExecute(WindowInstance& callbackWindow, ElementId elementId, std::int32_t state); // 执行资格、五等待及刻印直接发送。
@@ -1204,7 +1204,7 @@ static std::int32_t WindowCraft_HandleMaterialSlot(WindowInstance& callbackWindo
     }
     const bool hovered = (events & MouseFlag_Hover) != 0;
     if (hovered && craft.selectedSlots[destination] >= 0 && (events & MouseFlag_LDownEvent) != 0) {
-        static_cast<void>(WindowCraft_StartMaterialDrag(*callbackWindow.ownerSession, destination));
+        WindowCraft_StartMaterialDrag(*callbackWindow.ownerSession, destination);
         static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         consumed = 1;
     }
@@ -1562,9 +1562,9 @@ static void WindowCraft_HandleMaterialDrag(
 }
 
 // 原函数：0x0047DF30。
-static std::int32_t WindowCraft_StartMaterialDrag(session::ClientSession& session, const std::int32_t sourceIndex)
+static void WindowCraft_StartMaterialDrag(session::ClientSession& session, const std::int32_t sourceIndex)
 {
-    return WindowDrag_Start(session, 10, sourceIndex, WindowCraft_HandleMaterialDrag);
+    static_cast<void>(WindowDrag_Start(session, 10, sourceIndex, WindowCraft_HandleMaterialDrag));
 }
 
 // 原函数：0x00482F70。
@@ -2614,7 +2614,7 @@ static std::int32_t WindowCraft_HandleSingleMaterial(WindowInstance& callbackWin
     }
     const bool hovered = (events & MouseFlag_Hover) != 0;
     if (hovered && craft.selectedItem >= 0 && (events & MouseFlag_LDownEvent) != 0) {
-        static_cast<void>(WindowCraft_StartMaterialDrag(*callbackWindow.ownerSession, 6));
+        WindowCraft_StartMaterialDrag(*callbackWindow.ownerSession, 6);
         static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         consumed = 1;
     }

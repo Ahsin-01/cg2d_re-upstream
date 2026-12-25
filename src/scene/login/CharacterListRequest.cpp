@@ -149,13 +149,13 @@ std::int32_t PollCharacterListRequest(network::CgConnection& connection)
 }
 
 // 原函数：0x005089B0。
-std::int32_t HandleCharacterListResponse_5089B0(cg::network::CgConnection& connection,
+void HandleCharacterListResponse_5089B0(cg::network::CgConnection& connection,
     const std::int32_t result,
     const char* const data)
 {
     auto& request = connection.LoginRequests();
     if (request.status != 1) {
-        return 1;
+        return;
     }
 
     const bool succeeded = result == 0;
@@ -165,7 +165,7 @@ std::int32_t HandleCharacterListResponse_5089B0(cg::network::CgConnection& conne
         if (comparison == 0) {
             request.characterListReplyCode = 2;
         }
-        return comparison;
+        return;
     }
 
     request.characterListReplyCode = 1;
@@ -181,10 +181,7 @@ std::int32_t HandleCharacterListResponse_5089B0(cg::network::CgConnection& conne
     static_cast<void>(network::ExtractDelimitedField_52CED0(
         data, '|', 2, static_cast<std::int32_t>(kOuterTokenCapacity - 1),
         mutableLegacyDetail));
-    std::int32_t writeResult = WriteCharacterRecord_51B1B0(
-        request.characters,
-        legacyName,
-        mutableLegacyDetail);
+    static_cast<void>(WriteCharacterRecord_51B1B0(request.characters, legacyName, mutableLegacyDetail));
 
     // 原每轮分别复制593850；当前无写者且恒空，保留两次复制及缓冲后缀。
     std::strcpy(legacyName, "");
@@ -195,8 +192,7 @@ std::int32_t HandleCharacterListResponse_5089B0(cg::network::CgConnection& conne
     static_cast<void>(network::ExtractDelimitedField_52CED0(
         data, '|', 4, static_cast<std::int32_t>(kOuterTokenCapacity - 1),
         mutableLegacyDetail));
-    writeResult = WriteCharacterRecord_51B1B0(request.characters, legacyName, mutableLegacyDetail);
-    return writeResult;
+    static_cast<void>(WriteCharacterRecord_51B1B0(request.characters, legacyName, mutableLegacyDetail));
 }
 
 } // namespace cg::login

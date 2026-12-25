@@ -1123,7 +1123,7 @@ std::int32_t HandlePrimaryProfileCategoriesReply_50F2A0(cg::network::CgConnectio
 }
 
 // 原函数：0x0050F3A0。
-std::int32_t HandleProfileCategoryVersionsReply_50F3A0(cg::network::CgConnection& networkConnection, const char* const payload)
+void HandleProfileCategoryVersionsReply_50F3A0(cg::network::CgConnection& networkConnection, const char* const payload)
 {
     const std::int32_t first = network::ParseDelimitedInteger_52CFA0(payload, '|', 1);
     const std::int32_t second = network::ParseDelimitedInteger_52CFA0(payload, '|', 2);
@@ -1137,9 +1137,8 @@ std::int32_t HandleProfileCategoryVersionsReply_50F3A0(cg::network::CgConnection
         mask |= 2;
     }
     if (mask != 0) {
-        return static_cast<std::int32_t>(networkConnection.RequestProfileCategoryUpdates(mask));
+        static_cast<void>(networkConnection.RequestProfileCategoryUpdates(mask));
     }
-    return previous;
 }
 
 // 原函数：0x0050F8E0。
@@ -1448,14 +1447,15 @@ std::int32_t LoadPlayerProfilesFile_5347F0(session::ClientSession& session)
 }
 
 // 原函数：0x00518CB0。
-std::int32_t LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session)
+void LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session)
 {
     const auto* const directory = login::detail::ReadSelectedSavedDirectory(session);
-    if (directory[0] == L'\0') return 0;
+    if (directory[0] == L'\0') return;
     const auto mailPath = std::format(L"{}\\mail.dat", directory);
     std::FILE* stream = _wfopen(mailPath.c_str(), L"rb");
     if (stream == nullptr) {
-        return SaveContactMailFile_519300(session);
+        static_cast<void>(SaveContactMailFile_519300(session));
+        return;
     }
     std::unique_ptr<std::FILE, decltype(&std::fclose)> file(stream, &std::fclose);
     // 先编码旧值，保留短读时未覆盖的记录部分。
@@ -1472,7 +1472,8 @@ std::int32_t LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session
     const auto guildPath = std::format(L"{}\\guildmail.dat", directory);
     stream = _wfopen(guildPath.c_str(), L"rb");
     if (stream == nullptr) {
-        return SaveGuildMailFile_519550(session);
+        static_cast<void>(SaveGuildMailFile_519550(session));
+        return;
     }
     file.reset(stream);
     std::vector<GuildMailDiskEntry> guildDisk(session.WorldScene().mail.data->guildMessages.size());
@@ -1483,7 +1484,7 @@ std::int32_t LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session
     for (std::size_t i = 0; i * sizeof(GuildMailDiskEntry) < guildBytes; ++i) {
         DecodeGuildMailEntry(session.WorldScene().mail.data->guildMessages[i], guildDisk[i], guildBytes - i * sizeof(GuildMailDiskEntry));
     }
-    return std::fclose(file.release());
+    static_cast<void>(std::fclose(file.release()));
 }
 
 // 原函数：0x00519300。

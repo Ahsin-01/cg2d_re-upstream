@@ -46,15 +46,15 @@ static RECT SessionOuterRect(const UINT dpi) noexcept
 static void ApplyWindowDpi(HWND window, UINT dpi, const RECT* suggested);
 
 // 原465A30：改变系统桌面背景色；原颜色由启动链保存，ShutdownClient_457A40末尾恢复。
-int SetWindowedDesktopColor()
+void SetWindowedDesktopColor()
 {
     const INT element = COLOR_BACKGROUND;
     const COLORREF color = 0x00A4A0A0;
-    return SetSysColors(1, &element, &color);
+    SetSysColors(1, &element, &color);
 }
 
 // 原 WndInit@0x4669F0；WO01固定窗口模式，保留创建及已有窗口的处理。
-int InitializeWindow(session::ClientSession& session)
+void InitializeWindow(session::ClientSession& session)
 {
     // 首次创建窗口时应用已解析的尺寸，重建窗口复用布局。
     static bool layoutInitialized = false;
@@ -94,7 +94,7 @@ int InitializeWindow(session::ClientSession& session)
 
     // 原 0x466B56 的公共尾部；已有窗口也必须再次 ShowWindow。
     ShowWindow(reinterpret_cast<HWND>(gLegacyWindow), gShowCommand);
-    return UpdateWindow(reinterpret_cast<HWND>(gLegacyWindow));
+    UpdateWindow(reinterpret_cast<HWND>(gLegacyWindow));
 }
 
 // 原 0x466D50；移除并派发整个队列，遇到 WM_QUIT 立即返回零。

@@ -294,7 +294,7 @@ std::int32_t UpdateServerConnection(network::CgConnection& connection)
 }
 
 // 原函数：0x0045E960。
-std::int32_t ProcessState_45E960(network::CgConnection& connection)
+void ProcessState_45E960(network::CgConnection& connection)
 {
     auto& request = connection.LoginRequests();
     if (connection.Owner().WorldScene().sceneState == 0) {
@@ -324,14 +324,14 @@ std::int32_t ProcessState_45E960(network::CgConnection& connection)
 
     const std::int32_t sceneState = connection.Owner().WorldScene().sceneState;
     if (sceneState != 101) {
-        return sceneState;
+        return;
     }
 
     const std::int32_t result = UpdateLoginMessage(connection, request.processingErrorMessage);
     if (result == 0) {
-        return 0;
+        return;
     }
-    return world::SetCurrentSceneType(connection.Owner(), 2);
+    static_cast<void>(world::SetCurrentSceneType(connection.Owner(), 2));
 }
 
 // 原函数：0x0045EA50。

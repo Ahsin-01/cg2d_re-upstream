@@ -86,7 +86,7 @@ bool BindSessionSavedAccount(session::ClientSession& session);
 std::int32_t LoadSelectedLoginRecord_5336D0(session::ClientSession& session);
 
 // 原函数：0x00533860。
-std::int32_t DeleteSavedAccountFiles_533860(session::ClientSession& session, const std::int32_t physicalSlot);
+void DeleteSavedAccountFiles_533860(session::ClientSession& session, const std::int32_t physicalSlot);
 
 void RestoreCapability4CurrentSavedRecord(session::ClientSession& session);
 

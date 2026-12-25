@@ -65,7 +65,7 @@ static std::int32_t WindowGroupSelect_HandlePageButtons(WindowInstance& callback
 static std::int32_t WindowGroupSelect_HandleScrollButtons(WindowInstance& callbackWindow, ElementId elementId, std::int32_t state); // bit400单行滚动，发声后修正位置。
 
 // 原函数：0x004B4DB0。
-static std::int32_t WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow); // 顺序修正上下界，保留count<7时负上界。
+static void WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow); // 顺序修正上下界，保留count<7时负上界。
 
 // 原函数：0x004B4DF0。
 static std::int32_t WindowGroupSelect_DragScroll(WindowInstance* callbackWindow, std::int32_t unused); // 非负最大值反求并发布滚动位置。
@@ -278,7 +278,7 @@ static std::int32_t WindowGroupSelect_HandlePageButtons(WindowInstance& callback
             graphic->imageNo = idle + 1;
             const std::int32_t position = business.mailGroupScrollD67B88;
             business.mailGroupScrollD67B88 = position + (elementId == static_cast<ElementId>(WindowGroupSelectElementId::HandlePageButtons) ? -7 : 7);
-            static_cast<void>(WindowGroupSelect_ClampScroll(&callbackWindow));
+            WindowGroupSelect_ClampScroll(&callbackWindow);
             static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 51, 320));
         }
         if ((state & MouseFlag_LHoldPhysical) != 0) {
@@ -328,7 +328,7 @@ static std::int32_t WindowGroupSelect_HandleScrollButtons(WindowInstance& callba
                 }
             }
             static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, sound, 320));
-            static_cast<void>(WindowGroupSelect_ClampScroll(&callbackWindow));
+            WindowGroupSelect_ClampScroll(&callbackWindow);
             result = 1;
         }
         return result;
@@ -337,10 +337,10 @@ static std::int32_t WindowGroupSelect_HandleScrollButtons(WindowInstance& callba
 }
 
 // 原函数：0x004B4DB0。
-static std::int32_t WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow)
+static void WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow)
 {
     WindowInstance* const currentWindow = callbackWindow;
-    if (!currentWindow) return 0;
+    if (!currentWindow) return;
     auto& business = callbackWindow->ownerSession->UiFrame().native.business;
     std::int32_t position = business.mailGroupScrollD67B88;
     if (position < 0) {
@@ -354,9 +354,8 @@ static std::int32_t WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow
     }
     auto* const handleVerticalScrollElement = currentWindow->FindElementById(WindowGroupSelectElementId::HandleVerticalScroll);
     if (handleVerticalScrollElement) {
-        return WindowScroll_SetPosition(handleVerticalScrollElement, maximum, position);
+        static_cast<void>(WindowScroll_SetPosition(handleVerticalScrollElement, maximum, position));
     }
-    return 0;
 }
 
 // 原函数：0x004B4DF0。

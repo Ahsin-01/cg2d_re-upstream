@@ -12,14 +12,13 @@ namespace cg::platform {
 
 // 原函数：0x004659F0。
 __declspec(noinline)
-int ParseClientVersion()
+void ParseClientVersion()
 {
     VM_LIGHT_START
     gVersionMajor = 1;
     gVersionMinor = 0;
     gVersionPatch = 0;
     VM_LIGHT_END
-    return 0;
 }
 
 // 原函数：0x00465A20。

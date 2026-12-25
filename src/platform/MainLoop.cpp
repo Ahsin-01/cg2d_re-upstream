@@ -242,7 +242,7 @@ int MainLoop(session::ClientSession& initialSession)
     auto& host = cg::session::GetClientHost();
     if (InitializeClient_4576B0(initialSession) == 0) {
         if (host.SessionCount() != 0) {
-            static_cast<void>(ShutdownClient_457A40());
+            ShutdownClient_457A40();
         }
         return 0;
     }
@@ -259,7 +259,7 @@ int MainLoop(session::ClientSession& initialSession)
     for (;;) {
         auto* current = host.CurrentSession();
         if (current == nullptr) {
-            static_cast<void>(ShutdownClient_457A40());
+            ShutdownClient_457A40();
             return 0;
         }
         if (gRendererMode != gSupportedRenderMode) {
@@ -290,7 +290,7 @@ int MainLoop(session::ClientSession& initialSession)
         RefreshSessionWindow();
         current = host.CurrentSession();
         if (current == nullptr) {
-            static_cast<void>(ShutdownClient_457A40());
+            ShutdownClient_457A40();
             return 0;
         }
         resolution.Advance(host);

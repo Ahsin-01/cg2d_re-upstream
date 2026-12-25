@@ -428,7 +428,7 @@ void DrawAllQueued_520DD0(session::ClientSession& session)
             case 5: {
                 const std::int32_t y = graphic->y;
                 const std::int32_t x = graphic->x;
-                static_cast<void>(world::DrawCurrentAutoMap_46C760(session, x, y, submitPixels));
+                world::DrawCurrentAutoMap_46C760(session, x, y, submitPixels);
                 break;
             }
             case 6:

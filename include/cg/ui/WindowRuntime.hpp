@@ -186,7 +186,7 @@ void WindowRuntime_ProcessScene(session::ClientSession& session); // 场景切�
 // 原函数：0x00473F80。
 std::int32_t WindowRuntime_Update(session::ClientSession& session); // 完整鼠标/窗口/快捷键/预设输入父循环，返回1。
 // 原函数：0x00504120。
-std::int32_t WindowRuntime_Render(session::ClientSession& session); // 转生计时到期发送/清标志后，透传完整窗口更新返回。
+void WindowRuntime_Render(session::ClientSession& session); // 转生计时到期发送/清标志后，更新窗口。
 // 原函数：0x00472240。
 void WindowRuntime_CloseByCategory(session::ClientSession& session, std::uint32_t mask); // 按原71槽顺序关闭并清槽。
 // DLP01：非零phase才取消，可选message1/4后重取phase；八槽清理末按该样本进入2/6。
@@ -277,11 +277,11 @@ std::int32_t WindowTrade_ReceiveCancelReply(cg::network::CgConnection& networkCo
 // 原函数：0x0050E470。
 std::int32_t WindowTrade_ReceiveStateReply(cg::network::CgConnection& networkConnection, std::int32_t value);
 // 原函数：0x0050E4A0。
-std::int32_t WindowTrade_ReceiveItemReply(cg::network::CgConnection& networkConnection, const char* text);
+void WindowTrade_ReceiveItemReply(cg::network::CgConnection& networkConnection, const char* text);
 // 原函数：0x0050E4D0。
-std::int32_t WindowTrade_ReceivePetReply(cg::network::CgConnection& networkConnection, std::int32_t index, const char* text);
+void WindowTrade_ReceivePetReply(cg::network::CgConnection& networkConnection, std::int32_t index, const char* text);
 // 原函数：0x0050E500。
-std::int32_t WindowTrade_ReceivePetSkillReply(cg::network::CgConnection& networkConnection, std::int32_t index, const char* text);
+void WindowTrade_ReceivePetSkillReply(cg::network::CgConnection& networkConnection, std::int32_t index, const char* text);
 // 原函数：0x0050E530。
 std::int32_t WindowTrade_ReceiveRemoteResetReply(cg::network::CgConnection& networkConnection); // 清第0组，返回D2E2B0改写前值。
 // 原函数：0x0050E570。

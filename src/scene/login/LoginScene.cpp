@@ -219,7 +219,7 @@ std::int32_t GetServerAddressInfo_507D90(
 } // namespace detail
 
 // 原函数：0x0045FEA0。
-std::int32_t ProcessScene_45FEA0(session::ClientSession& session)
+void ProcessScene_45FEA0(session::ClientSession& session)
 {
     auto& connection = session.Connection();
     auto& request = connection.LoginRequests();
@@ -498,7 +498,7 @@ std::int32_t ProcessScene_45FEA0(session::ClientSession& session)
     static_cast<void>(render::HasLegacy3DDevice_44B610());
     cg::render::QueueOriginalPaletteGraphic_45F090(49, 67, 3, 0x3BEA3, 0, -1);
     cg::render::StretchGraphicToScreen(cg::render::QueueOriginalPaletteGraphic_45F090(0, 0, 3, 0x3BEA2, 0, -1), true);
-    return DrawClientVersion(540, 424, 0);
+    static_cast<void>(DrawClientVersion(540, 424, 0));
 }
 
 } // namespace cg::login

@@ -371,7 +371,7 @@ void CompleteResolutionChange(const WindowResolution& target)
 
 // 原 ParseCmdOpt@0x465F00；原参数见 doc/cg2d_command_options.md，A08扩展见ALM01 SPEC。
 __declspec(noinline)
-int ParseCommandOptions(network::CgConnection& connection)
+void ParseCommandOptions(network::CgConnection& connection)
 {
     VM_LIGHT_START
     wchar_t savedata[128] = L"";
@@ -435,7 +435,6 @@ int ParseCommandOptions(network::CgConnection& connection)
     ConsumeAutoLoginCommandLine(connection, 0);
     // /sz 需等 cgmsv.yml 的 Resolution 列表就绪后再解析。
     VM_LIGHT_END
-    return 0;
 }
 
 } // namespace cg::platform

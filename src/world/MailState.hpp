@@ -183,7 +183,7 @@ std::int32_t LoadPlayerProfilesFile_5347F0(session::ClientSession& session); // 
 // 原函数：0x0050F2A0。
 std::int32_t HandlePrimaryProfileCategoriesReply_50F2A0(cg::network::CgConnection& networkConnection, const char* payload); // 第一/第二组生产，返回计数。
 // 原函数：0x0050F3A0。
-std::int32_t HandleProfileCategoryVersionsReply_50F3A0(cg::network::CgConnection& networkConnection, const char* payload); // 写profile编号后比较旧表头，按差异补发。
+void HandleProfileCategoryVersionsReply_50F3A0(cg::network::CgConnection& networkConnection, const char* payload); // 写profile编号后比较旧表头，按差异补发。
 // 原函数：0x0050F8E0。
 std::int32_t HandleSecondaryProfileCategoriesReply_50F8E0(cg::network::CgConnection& networkConnection, const char* payload); // 第三组生产，返回计数。
 // 原函数：0x005348A0。
@@ -209,8 +209,8 @@ void HandlePlayerProfileReply_50F450(cg::network::CgConnection& networkConnectio
 
 // 原 518C80：依次清两段邮件持久区及 CB1384，返回 0。
 std::int32_t ClearContactAndGuildMailStorage_518C80(session::ClientSession& session);
-// 原 [518CB0,518D94)：依次读两文件，返回 fclose 或缺失文件 helper 的整数结果。
-std::int32_t LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session);
+// 原 [518CB0,518D94)：依次读两文件，文件缺失时创建对应文件并结束。
+void LoadContactAndGuildMailFiles_518CB0(session::ClientSession& session);
 // 原 [519300,51936C) 与 [519550,5195BC)：各自重取保存路径，写唯一共享缓冲。
 std::int32_t SaveContactMailFile_519300(session::ClientSession& session);
 // 原函数：0x00519550。

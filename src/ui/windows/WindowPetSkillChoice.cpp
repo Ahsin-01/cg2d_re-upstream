@@ -1403,16 +1403,16 @@ static std::int32_t WindowPetSkillChoice_Draw(WindowInstance& callbackWindow, co
             if (row != 0) {
                 message = choice.message;
             }
-            static_cast<void>(WindowItem_SplitTooltipLines(
+            WindowItem_SplitTooltipLines(
                 *callbackWindow.ownerSession,
-                x, y, 3, 8, 0, choice.skills[message].description[row], 0, 0));
+                x, y, 3, 8, 0, choice.skills[message].description[row], 0, 0);
             y += 10;
         }
     } else {
         const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
         for (std::int32_t row = 0; row < 4; ++row) {
             if (!line->text.empty()) {
-                static_cast<void>(WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0));
+                WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
             }
             ++line;
             y += 10;

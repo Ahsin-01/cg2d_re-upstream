@@ -13,9 +13,9 @@ namespace cg::world {
 
 // World::Update@0x51C430 的直接目标声明；保留原地址及调用契约，提供者按所属模块实现。
 // 原函数：0x0045F190。
-std::int32_t UpdateCapability3LoginScene_45F190(network::CgConnection& connection); // 原 0x45F190。
+void UpdateCapability3LoginScene_45F190(network::CgConnection& connection); // 原 0x45F190。
 // 原函数：0x00464840。
-std::int32_t UpdateCapability4LoginScene_464840(network::CgConnection& connection); // 原 0x464840。
+void UpdateCapability4LoginScene_464840(network::CgConnection& connection); // 原 0x464840。
 // 原函数：0x00476680。
 void DrawChatRangeOverlay_476680(session::ClientSession& session); // 原 [476680,476739)：玩家范围覆盖入队及显示倒计时。
 // 原函数：0x0050C870。
@@ -26,7 +26,7 @@ std::int32_t __cdecl HandlePlayerWorldTimeReply_50C870(cg::network::CgConnection
 void HandleDirectionalMapEffectsReply_50E1A0(cg::network::CgConnection& networkConnection, std::int32_t mask, std::int32_t value,
     const char* unusedText); // 三效果半字写入后调用既有46E0D0。
 // 原函数：0x0050E210。
-std::int32_t HandleNotificationSoundReply_50E210(cg::network::CgConnection& networkConnection, std::int32_t value); // 九种指定音效，其他值透传。
+void HandleNotificationSoundReply_50E210(cg::network::CgConnection& networkConnection, std::int32_t value); // 按九种指定值播放音效，忽略其他值。
 // 原函数：0x0050E650。
 void HandleMapSceneEffectReply_50E650(cg::network::CgConnection& networkConnection, std::int32_t mode, std::int32_t duration,
     std::int32_t floor, std::int32_t mapX, std::int32_t mapY); // PVfz原序转449700，socket未用。
@@ -79,7 +79,7 @@ std::int32_t InitializeGameplayNotifications_504A30(session::ClientSession& sess
 // 原函数：0x00504100。
 std::int32_t ResetSceneUiState_504100(session::ClientSession& session); // 原 [0x504100,0x504113)，顺序清三槽、返回 0。
 // 原函数：0x0045EBB0。
-std::int32_t ProcessLogoutScene_45EBB0(session::ClientSession& session); // 原 0x45EBB0。
+void ProcessLogoutScene_45EBB0(session::ClientSession& session); // 原 0x45EBB0。
 // 原函数：0x0045EEE0。
 std::int32_t ProcessLogoutTransition_45EEE0(session::ClientSession& session); // 原45EEE0，场景7过渡初始化/绘制，仅完成时返回1。
 // 原函数：0x0045ED80。

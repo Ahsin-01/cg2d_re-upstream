@@ -691,7 +691,7 @@ static std::int32_t RebuildSavedSlotMap_533470(session::ClientSession& session)
 }
 
 // 原 sub_533530@[0x533530,0x533563)：迁移三份旧保存文件。
-static std::int32_t MigrateLegacySavedFiles_533530()
+static void MigrateLegacySavedFiles_533530()
 {
     (void)::CopyFileW(
         L"data\\save.dat",
@@ -701,10 +701,10 @@ static std::int32_t MigrateLegacySavedFiles_533530()
         L"data\\mail.dat",
         L"data\\0\\mail.dat",
         FALSE);
-    return static_cast<std::int32_t>(::CopyFileW(
+    (void)::CopyFileW(
         L"data\\guildmail.dat",
         L"data\\0\\guildmail.dat",
-        FALSE));
+        FALSE);
 }
 
 // 原 sub_5336D0@[0x5336D0,0x5336F5)：载入当前选中物理记录。
@@ -755,14 +755,14 @@ static std::int32_t PersistCurrentSavedRecord_520200(session::ClientSession& ses
 }
 
 // 原 sub_533860@[0x533860,0x5338E1)：删除一组物理槽保存文件。
-static std::int32_t DeleteSavedFiles_533860(
+static void DeleteSavedFiles_533860(
     session::ClientSession& session,
     const std::int32_t physicalSlot)
 {
     auto& saved = *session.SavedLogin().data;
-    if (physicalSlot < 0 || physicalSlot >= 10) { return 0; }
+    if (physicalSlot < 0 || physicalSlot >= 10) { return; }
     const auto account = saved.records[physicalSlot].inputs04[2];
-    if (account.empty()) return 0;
+    if (account.empty()) return;
     if (saved.autoLoginCachedPhysicalSlot == physicalSlot) {
         saved.autoLoginCachedPhysicalSlot = -1;
     }
@@ -775,14 +775,12 @@ static std::int32_t DeleteSavedFiles_533860(
             static_cast<void>(::DeleteFileW(path.c_str()));
         }
     }
-    std::int32_t result = 0;
     const auto directory = MakeSavedAccountDirectory(account);
     for (const auto* const name : {L"save.dat", L"mail.dat", L"guildmail.dat"}) {
         const auto path = std::format(L"{}\\{}", directory, name);
-        result = static_cast<std::int32_t>(::DeleteFileW(path.c_str()));
+        static_cast<void>(::DeleteFileW(path.c_str()));
     }
     saved.credentialsDirty[physicalSlot] = false;
-    return result;
 }
 
 // 存档无参调用适配；原4A4210不读取参数，共用窗口侧真实实现。
@@ -988,7 +986,7 @@ std::int32_t InitializeSavedState_533300(session::ClientSession& session)
     if (location == 0) {
         (void)RebuildSavedSlotMap_533470(session);
     } else if (location == 1) {
-        (void)MigrateLegacySavedFiles_533530();
+        MigrateLegacySavedFiles_533530();
         (void)RebuildSavedSlotMap_533470(session);
     } else if (location == 2) {
         (void)WriteDefaultSavedFile_532FC0(L"data\\0\\save.dat");
@@ -1225,10 +1223,10 @@ std::int32_t LoadSelectedLoginRecord_5336D0(session::ClientSession& session)
 }
 
 // 原函数：0x00533860。
-std::int32_t DeleteSavedAccountFiles_533860(
+void DeleteSavedAccountFiles_533860(
     session::ClientSession& session, const std::int32_t physicalSlot)
 {
-    return DeleteSavedFiles_533860(session, physicalSlot);
+    DeleteSavedFiles_533860(session, physicalSlot);
 }
 
 void RestoreCapability4CurrentSavedRecord(session::ClientSession& session)

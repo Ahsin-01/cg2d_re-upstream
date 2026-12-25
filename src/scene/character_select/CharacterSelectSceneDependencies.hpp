@@ -59,7 +59,7 @@ std::int32_t DrawCharacterModalButton_503A20(
 
 
 // 原函数：0x0045E7B0。
-std::int32_t ResetCharacterCreationRequest_45E7B0(network::CgConnection& connection); // 创建请求前局部重置当前资料并保存，透传保存结果。
+void ResetCharacterCreationRequest_45E7B0(network::CgConnection& connection); // 创建请求前局部重置当前资料并保存。
 // 原函数：0x0045E7D0。
 std::int32_t UpdateCharacterCreationRequest_45E7D0(network::CgConnection& connection); // 创建请求消息父入口；0等待、1成功、2失败。
 

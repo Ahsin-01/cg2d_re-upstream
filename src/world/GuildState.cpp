@@ -220,10 +220,10 @@ void HandleGuildRemovalReply_50F280(cg::network::CgConnection& connection, const
 }
 
 // 原函数：0x00532D80。
-std::int32_t ResetGuildStateAndCloseDetails_532D80(session::ClientSession& session)
+void ResetGuildStateAndCloseDetails_532D80(session::ClientSession& session)
 {
     ResetGuildRuntimeFields(session);
-    return ui::WindowGuildDetails_RequestClose(session);
+    static_cast<void>(ui::WindowGuildDetails_RequestClose(session));
 }
 
 // GMR01：原200排序记录W16==1计数，S32结果0..200，正文正确保持。
