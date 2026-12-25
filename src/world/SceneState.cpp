@@ -9640,25 +9640,29 @@ void HandlePlayerTitlesReply_50A300(cg::network::CgConnection& connection, const
         return;
     }
     char text[256];
-    std::int32_t field = 2;
-    for (TitleRecord& record : connection.Owner().WorldScene().playerTitles) {
-        network::ExtractDelimitedField_52CED0(payload, '|', field - 1, 255, text);
+    auto& scene = connection.Owner().WorldScene();
+    // 每槽三字段，逐槽前移以免反复扫描整包。短包到尾后，缺失的ID仍按空槽处理。
+    const char* slot = payload;
+    for (TitleRecord& record : scene.playerTitles) {
+        network::ExtractDelimitedField_52CED0(slot, '|', 1, 255, text);
         input::UnescapeLegacyTextAndNotify_52D2F0(text);
-        const std::int32_t id = network::ParseDelimitedInteger_52CFA0(payload, '|', field);
+        const std::int32_t id = network::ParseDelimitedInteger_52CFA0(slot, '|', 2);
         if (id >= 0) {
             record.id = id;
             record.text = cg::text::FromGbkWide(text);
-            record.value = network::ParseDelimitedInteger_52CFA0(payload, '|', field + 1);
+            record.value = network::ParseDelimitedInteger_52CFA0(slot, '|', 3);
         } else {
             record.id = -1;
             record.text.clear();
             record.value = -1;
         }
-        field += 3;
+        for (int field = 0; field < 3 && slot != nullptr; ++field) {
+            slot = network::FindNextDelimitedField_52CEA0(slot, '|');
+        }
     }
     detail::CopyTitleRecords_5198A0(
-        connection.Owner().WorldScene().sortedPlayerTitles.data(), connection.Owner().WorldScene().playerTitles.data(), 64);
-    detail::SortTitleRecords_5198D0(connection.Owner().WorldScene().sortedPlayerTitles.data(), 64);
+        scene.sortedPlayerTitles.data(), scene.playerTitles.data(), kPlayerTitleCapacity);
+    detail::SortTitleRecords_5198D0(scene.sortedPlayerTitles.data(), kPlayerTitleCapacity);
 }
 
 // 原函数：0x00519840。
@@ -9667,7 +9671,7 @@ std::int32_t FindTitleIndexById(session::ClientSession& session, const std::int3
     if (id < 0) {
         return -1;
     }
-    for (std::int32_t index = 0; index < 64; ++index) {
+    for (std::int32_t index = 0; index < kPlayerTitleCapacity; ++index) {
         if (session.WorldScene().playerTitles[index].id == id) {
             return index;
         }
