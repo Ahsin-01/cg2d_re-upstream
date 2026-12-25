@@ -203,22 +203,27 @@ static FrameLayout Layout(HWND window) noexcept
     value.minimize = value.close;
     OffsetRect(&value.minimize, -buttonWidth, 0);
     const int toolWidth = Scale(28, value.dpi);
-    value.next = {value.minimize.left - toolWidth, top, value.minimize.left, top + height};
-    value.previous = value.next;
-    OffsetRect(&value.previous, -toolWidth, 0);
     const int iconSize = Scale(18, value.dpi);
     const int iconTop = top + (height - iconSize) / 2;
     value.icon = {value.border + Scale(10, value.dpi), iconTop,
         value.border + Scale(10, value.dpi) + iconSize, iconTop + iconSize};
     const LONG left = value.icon.right + Scale(8, value.dpi);
+    if (gEntries.size() <= 1) {
+        // 单开只保留新增入口，空矩形让翻页按钮同时退出绘制和命中检测。
+        value.add = {left, top, left + toolWidth, top + height};
+        return value;
+    }
+    value.next = {value.minimize.left - toolWidth, top, value.minimize.left, top + height};
+    value.previous = value.next;
+    OffsetRect(&value.previous, -toolWidth, 0);
     const LONG available = std::max<LONG>(1, value.previous.left - Scale(24 + 28, value.dpi) - left);
     value.capacity = std::min<std::size_t>(5, available);
     value.tabWidth = available / static_cast<LONG>(value.capacity);
     value.first = (gFirstTab / value.capacity) * value.capacity;
-    if (!gEntries.empty() && value.first >= gEntries.size()) {
+    if (value.first >= gEntries.size()) {
         value.first = ((gEntries.size() - 1) / value.capacity) * value.capacity;
     }
-    value.count = gEntries.empty() ? 0 : std::min(value.capacity, gEntries.size() - value.first);
+    value.count = std::min(value.capacity, gEntries.size() - value.first);
     value.tabs = {left, top, left + static_cast<LONG>(value.count) * value.tabWidth, top + height};
     value.add = {value.tabs.right, top, value.tabs.right + toolWidth, top + height};
     return value;
@@ -251,7 +256,7 @@ static bool ButtonEnabled(const FrameLayout& layout, const Button button) noexce
     if (button == Button::Close || button == Button::Minimize) return true;
     if (!gReady) return false;
     if (button == Button::Previous) return layout.first != 0;
-    if (button == Button::Next) return layout.first + layout.count < gEntries.size();
+    if (button == Button::Next) return layout.count != 0 && layout.first + layout.count < gEntries.size();
     return true;
 }
 
@@ -412,6 +417,7 @@ static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAsset
     }
     for (const auto button : {Button::New, Button::Previous, Button::Next, Button::Minimize, Button::Close}) {
         const RECT& rect = ButtonRect(layout, button);
+        if (IsRectEmpty(&rect)) continue;
         const FrameTarget targetButton {button, 0};
         const bool enabled = ButtonEnabled(layout, button);
         if (enabled && (gHovered == targetButton || gPressed == targetButton)) {
@@ -539,7 +545,7 @@ static void RefreshCaptionEntries(HWND window, const bool revealCurrent, const b
     gEntriesDirty = false;
     const FrameLayout layout = Layout(window);
     gFirstTab = layout.first;
-    if (revealCurrent) {
+    if (revealCurrent && layout.capacity != 0) {
         for (std::size_t index = 0; index < gEntries.size(); ++index) {
             if (gEntries[index].selected && (index < layout.first || index >= layout.first + layout.count)) {
                 gFirstTab = (index / layout.capacity) * layout.capacity;
