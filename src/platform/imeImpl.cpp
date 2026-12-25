@@ -28,7 +28,7 @@ static bool gWindowDefaultImeContextCaptured = false;
 
 static HIMC ReadWindowImeContext() noexcept
 {
-    const HWND window = reinterpret_cast<HWND>(gLegacyWindow);
+    const HWND window = gLegacyWindow;
     const HIMC context = ImmGetContext(window);
     if (context != nullptr) {
         ImmReleaseContext(window, context);
@@ -41,7 +41,7 @@ static void ReleaseOwnedImeContext(std::uintptr_t& slot) noexcept
     const HIMC context = reinterpret_cast<HIMC>(slot);
     if (context == nullptr) return;
     if (ReadWindowImeContext() == context) {
-        ImmAssociateContext(reinterpret_cast<HWND>(gLegacyWindow), gWindowDefaultImeContext);
+        ImmAssociateContext(gLegacyWindow, gWindowDefaultImeContext);
         if (ReadWindowImeContext() == context) return;
     }
     if (ImmDestroyContext(context) != FALSE) {
@@ -88,7 +88,7 @@ bool AssociateSessionIme(session::ClientSession& session) noexcept
     if (auto* const previousSession = FindWindowImeSession()) {
         if (!CancelSessionIme(*previousSession)) return false;
     }
-    const HIMC previous = ImmAssociateContext(reinterpret_cast<HWND>(gLegacyWindow), context);
+    const HIMC previous = ImmAssociateContext(gLegacyWindow, context);
     if (ReadWindowImeContext() != context) return false;
     if (!gWindowDefaultImeContextCaptured) {
         gWindowDefaultImeContext = previous;

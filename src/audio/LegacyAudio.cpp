@@ -1241,7 +1241,7 @@ std::int32_t ShutdownFixedMusic_454EE0()
 }
 
 // 原函数：0x00454C30。
-std::int32_t InitializeMusic_454C30(session::ClientSession& session, std::uintptr_t)
+std::int32_t InitializeMusic_454C30(session::ClientSession& session, HWND)
 {
     if (platform::CheckLegacyDxCapability_458DC0() != 0) { return 1; }
     static_cast<void>(ShutdownFixedMusic_454EE0());

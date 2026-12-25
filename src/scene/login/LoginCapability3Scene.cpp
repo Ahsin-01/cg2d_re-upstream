@@ -128,7 +128,7 @@ static void ProcessCapability3InputAndDraw(network::CgConnection& connection)
     } else if (result == 2) {
         static_cast<void>(cg::login::detail::PlaySe(connection.Owner(), 54, 320, 240));
         static_cast<void>(::PostMessageW(
-            reinterpret_cast<HWND>(cg::platform::gLegacyWindow),
+            cg::platform::gLegacyWindow,
             0x10,
             0,
             0));

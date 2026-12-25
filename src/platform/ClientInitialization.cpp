@@ -183,7 +183,7 @@ int InitializeClient_4576B0(session::ClientSession& session)
     const std::int8_t rendererResult = render::RendererInit_44B630();
     if (rendererResult != 0) {
         ShowWideMessage(L"DirectDraw初期化失败。", kConfirmCaption, kErrorMessageFlags);
-        ::PostMessageW(reinterpret_cast<HWND>(gLegacyWindow), 0x10, 0, 0);
+        ::PostMessageW(gLegacyWindow, 0x10, 0, 0);
     }
 
     // 原失败提示/PostMessage 之后仍继续，不在此插入返回或清理。

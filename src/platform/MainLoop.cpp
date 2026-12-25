@@ -284,7 +284,7 @@ int MainLoop(session::ClientSession& initialSession)
         }
         if (!ProcessSessionWindowCommands()) {
             ShutdownClient_457A40();
-            DestroyWindow(reinterpret_cast<HWND>(gLegacyWindow));
+            DestroyWindow(gLegacyWindow);
             return 0;
         }
         RefreshSessionWindow();

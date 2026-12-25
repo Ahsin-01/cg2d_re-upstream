@@ -65,27 +65,25 @@ void InitializeWindow(session::ClientSession& session)
     world::CenterBattleLayoutToWindow(session);
     const DWORD style = 0x00CA0000;
     SetWindowedDesktopColor();
-    const UINT dpi = gLegacyWindow != 0
-        ? GetDpiForWindow(reinterpret_cast<HWND>(gLegacyWindow)) : GetDpiForSystem();
+    const UINT dpi = gLegacyWindow != nullptr ? GetDpiForWindow(gLegacyWindow) : GetDpiForSystem();
     const RECT rect = SessionOuterRect(dpi);
 
     if (gLegacyWindow) {
         // GWL_STYLE 的值仍是 32 位 LONG，不是需要 Ptr 宽化的窗口指针字段。
-        SetWindowLongW(reinterpret_cast<HWND>(gLegacyWindow), GWL_STYLE, static_cast<LONG>(style));
-        ShowWindow(reinterpret_cast<HWND>(gLegacyWindow), gShowCommand);
+        SetWindowLongW(gLegacyWindow, GWL_STYLE, static_cast<LONG>(style));
+        ShowWindow(gLegacyWindow, gShowCommand);
         SetWindowPos(
-            reinterpret_cast<HWND>(gLegacyWindow), HWND_NOTOPMOST,
+            gLegacyWindow, HWND_NOTOPMOST,
             gStartX, gStartY, rect.right - rect.left, rect.bottom - rect.top,
             SWP_FRAMECHANGED);
     } else {
-        HWND window = CreateWindowExW(
+        gLegacyWindow = CreateWindowExW(
             0, gWindowClassName, gWindowClassName, style,
             gStartX, gStartY, rect.right - rect.left, rect.bottom - rect.top,
             nullptr, nullptr, reinterpret_cast<HINSTANCE>(gInstance), nullptr);
-        gLegacyWindow = reinterpret_cast<std::uintptr_t>(window);
     }
 
-    const HWND created = reinterpret_cast<HWND>(gLegacyWindow);
+    const HWND created = gLegacyWindow;
     if (created != nullptr) {
         gAppliedWindowDpi = dpi;
         const UINT actualDpi = GetDpiForWindow(created);
@@ -93,8 +91,8 @@ void InitializeWindow(session::ClientSession& session)
     }
 
     // 原 0x466B56 的公共尾部；已有窗口也必须再次 ShowWindow。
-    ShowWindow(reinterpret_cast<HWND>(gLegacyWindow), gShowCommand);
-    UpdateWindow(reinterpret_cast<HWND>(gLegacyWindow));
+    ShowWindow(gLegacyWindow, gShowCommand);
+    UpdateWindow(gLegacyWindow);
 }
 
 // 原 0x466D50；移除并派发整个队列，遇到 WM_QUIT 立即返回零。
@@ -106,7 +104,7 @@ int PumpWindowMessages()
             return 0;
         }
         if (message.message != WM_KEYDOWN
-            || message.hwnd != reinterpret_cast<HWND>(gLegacyWindow)
+            || message.hwnd != gLegacyWindow
             || RouteSessionKeyDown(static_cast<std::uint32_t>(message.wParam),
                 static_cast<std::uint32_t>(message.lParam))) {
             TranslateMessage(&message);
@@ -114,7 +112,7 @@ int PumpWindowMessages()
         DispatchMessageW(&message);
     }
     // SDL 3.4.8 的外部窗口过程可能直接消费 WM_DPICHANGED。
-    const HWND window = reinterpret_cast<HWND>(gLegacyWindow);
+    const HWND window = gLegacyWindow;
     if (window != nullptr && !IsIconic(window)) {
         const UINT dpi = GetDpiForWindow(window);
         if (dpi != 0 && dpi != gAppliedWindowDpi) ApplyWindowDpi(window, dpi, nullptr);
@@ -454,7 +452,7 @@ static LRESULT CALLBACK TooltipProcedure(HWND window, const UINT message, const 
         Fill(dc, rectangle, RGB(74, 78, 82));
         InflateRect(&rectangle, -1, -1);
         Fill(dc, rectangle, RGB(248, 249, 250));
-        const UINT dpi = WindowDpi(reinterpret_cast<HWND>(gLegacyWindow));
+        const UINT dpi = WindowDpi(gLegacyWindow);
         InflateRect(&rectangle, -Scale(8, dpi), -Scale(5, dpi));
         const HGDIOBJ font = SelectObject(dc, Font(dpi));
         SetBkMode(dc, TRANSPARENT);
@@ -960,7 +958,7 @@ void RefreshSessionWindow()
         if (current->Disconnected()) title += L" [断线]\0\0\0\0\0\0\0\0";
         title += L" // 开启者，你今天爆揍一顿小吸兽了吗？\0\0\0\0\0\0\0\0";
     }
-    const HWND window = reinterpret_cast<HWND>(gLegacyWindow);
+    const HWND window = gLegacyWindow;
     const bool titleChanged = title != gTitle;
     if (titleChanged) {
         gTitle = title;
@@ -987,7 +985,7 @@ void ShutdownSessionWindow() noexcept
     if (gDragging || gPressed.button != Button::None) {
         gDragging = false;
         gPressed = {};
-        if (GetCapture() == reinterpret_cast<HWND>(gLegacyWindow)) ReleaseCapture();
+        if (GetCapture() == gLegacyWindow) ReleaseCapture();
     }
     gCommands.clear();
     gEntries.clear();

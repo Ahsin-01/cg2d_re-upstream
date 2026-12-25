@@ -162,7 +162,7 @@ void UpdateCapability4LoginScene_464840(network::CgConnection& connection)
         } else if (result == 2) {
             static_cast<void>(login::detail::PlaySe(connection.Owner(), 54, 320, 240));
             static_cast<void>(::PostMessageW(
-                reinterpret_cast<HWND>(platform::gLegacyWindow),
+                platform::gLegacyWindow,
                 0x10,
                 0,
                 0));

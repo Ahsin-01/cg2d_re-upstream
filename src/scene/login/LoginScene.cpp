@@ -246,7 +246,7 @@ void ProcessScene_45FEA0(session::ClientSession& session)
         if ((cg::ui::QueryUiControlInputState_45F100(session, &gCloseUi) & 1) != 0) {
             detail::PlaySe(session, 54, 320, 240);
             ::PostMessageW(
-                reinterpret_cast<HWND>(platform::gLegacyWindow), 0x10, 0, 0);
+                platform::gLegacyWindow, 0x10, 0, 0);
         } else if ((cg::ui::QueryUiControlInputState_45F100(session, &gSwitchSceneUi) & 1) != 0) {
             world::SetPendingSceneType(session, 1);
             static_cast<void>(render::SelectSessionPalette(session, 20, 1));
@@ -453,7 +453,7 @@ void ProcessScene_45FEA0(session::ClientSession& session)
     if (session.WorldScene().sceneState == 101 && UpdateLoginMessage(connection, request.sceneMessage) != 0) {
         if (request.openUrlAfterMessage != 0) {
             // ::ShellExecuteA(
-            //     reinterpret_cast<HWND>(platform::gLegacyWindow),
+            //     platform::gLegacyWindow,
             //     nullptr,
             //     "http://www.softstar.com.tw/Game/Index.aspx",
             //     nullptr,

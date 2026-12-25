@@ -2762,7 +2762,7 @@ void __cdecl LoadCutMapData_46DB00(session::ClientSession& session, std::int32_t
         const std::int32_t response =
             platform::ShowWideMessage(kCutMessage55DE20, kCutCaption55DE30, 0x11);
         if (response == 1) {
-            ::PostMessageW(reinterpret_cast<HWND>(platform::gLegacyWindow), 0x10, 0, 0);
+            ::PostMessageW(platform::gLegacyWindow, 0x10, 0, 0);
         }
         return;
     }
@@ -2797,7 +2797,7 @@ void __cdecl LoadAutoMapColorData_46DC90(session::ClientSession& session, std::i
         const std::int32_t response =
             platform::ShowWideMessage(kCutMessage55DE20, kCutCaption55DE30, 0x11);
         if (response == 1) {
-            ::PostMessageW(reinterpret_cast<HWND>(platform::gLegacyWindow), 0x10, 0, 0);
+            ::PostMessageW(platform::gLegacyWindow, 0x10, 0, 0);
         }
         return;
     }

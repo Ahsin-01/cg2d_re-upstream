@@ -29,12 +29,12 @@ void RebuildRenderer_466B80(session::ClientSession& session)
     const std::int8_t rendererResult = RendererInit_44B630();
     if (rendererResult != 0) {
         platform::ShowWideMessage(L"DirectDraw初期化失败。", L"确认", 0x10);
-        ::PostMessageW(reinterpret_cast<HWND>(platform::gLegacyWindow), 0x10, 0, 0);
+        ::PostMessageW(platform::gLegacyWindow, 0x10, 0, 0);
     }
 
     static_cast<void>(BuildSurfaceCache_5231A0());
     if (InitPalette32() == 0) {
-        ::PostMessageW(reinterpret_cast<HWND>(platform::gLegacyWindow), WM_CLOSE, 0, 0);
+        ::PostMessageW(platform::gLegacyWindow, WM_CLOSE, 0, 0);
     }
     const std::int32_t sceneType = session.WorldScene().sceneType;
     if (sceneType == 10) {
