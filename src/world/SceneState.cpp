@@ -3202,7 +3202,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         }
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         skillOperation.rebirthEnabled = 0;
         ResetMapDrawCacheCounts_46BD40();
         static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
@@ -3215,17 +3215,17 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         RenderInput_4590E0(session);
         render::SortTextures_520790();
         if (submitPixels) {
-            static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+            render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         }
         render::gRenderQueueMode103CF10 = 0;
         render::DrawAllQueued_520DD0(session);
         if (submitPixels) {
-            static_cast<void>(render::CopyBackToTemp());
+            render::CopyBackToTemp();
         }
         cg::render::gGraphicQueue.count = 0;
         render::gRenderQueueMode103CF10 = 1;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         if (worldScene.mapBgmChangePending != 0) {
             static_cast<void>(audio::SelectBgmTarget_52C9C0(session, std::bit_cast<std::int32_t>(worldScene.pendingMapBgmIndex)));
             login::detail::CaptureCharacterBgmTarget_520750(session, session.Connection().LoginRequests().selectedCharacterIndex);
@@ -3301,7 +3301,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         }
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         ResetMapDrawCacheCounts_46BD40();
         static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
         RenderChara_521F20(session);
@@ -3319,7 +3319,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         input::BrowseChatHistory_44A1B0(session);
         render::SortTextures_520790();
         if (submitPixels) {
-            static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+            render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         }
         ClearDirectionalMapEffects_46F160(session);
         if ((session.WorldScene().mapEffects.scene.valueC8A73E != 0 && session.WorldScene().mapEffects.scene.valueC8A740 == 0)
@@ -3330,12 +3330,12 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         render::gRenderQueueMode103CF10 = 0;
         render::DrawAllQueued_520DD0(session);
         if (submitPixels) {
-            static_cast<void>(render::CopyBackToTemp());
+            render::CopyBackToTemp();
         }
         render::gRenderQueueMode103CF10 = 1;
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         const std::uint64_t tick = platform::ReadTickCount64();
         BeginSceneTransition(session);
         SetSceneStateAndNotify(session, 204);
@@ -3382,7 +3382,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         cg::render::gGraphicQueue.count = 0;
         render::gRenderQueueMode103CF10 = 1;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         const std::uint64_t tick = platform::ReadTickCount64();
         BeginSceneTransition(session);
         SetSceneStateAndNotify(session, 204);
@@ -3440,7 +3440,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         if (submitPixels) {
             platform::gLastRenderDt = static_cast<double>(tick);
         }
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         ResetMapDrawCacheCounts_46BD40();
         static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
         RenderChara_521F20(session);
@@ -3482,7 +3482,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
         if (worldScene.normalSceneInitialized == 1) {
             cg::render::gGraphicQueue.count = 0;
             cg::render::gTextQueue.count = 0;
-            static_cast<void>(render::ResetGraphicCache_456D30());
+            render::ResetGraphicCache_456D30();
             ResetMapDrawCacheCounts_46BD40();
             static_cast<void>(cg::yobi::YobiUpdateAll_404C50(session));
             RenderChara_521F20(session);
@@ -3519,7 +3519,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
             RenderInput_4590E0(session);
             render::SortTextures_520790();
             if (submitPixels) {
-                static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+                render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
             }
             ClearDirectionalMapEffects_46F160(session);
             if ((session.WorldScene().mapEffects.scene.valueC8A73E != 0 && session.WorldScene().mapEffects.scene.valueC8A740 == 0)
@@ -3535,12 +3535,12 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
             render::gRenderQueueMode103CF10 = 0;
             render::DrawAllQueued_520DD0(session);
             if (submitPixels) {
-                static_cast<void>(render::CopyBackToTemp());
+                render::CopyBackToTemp();
             }
             render::gRenderQueueMode103CF10 = 1;
             cg::render::gGraphicQueue.count = 0;
             cg::render::gTextQueue.count = 0;
-            static_cast<void>(render::ResetGraphicCache_456D30());
+            render::ResetGraphicCache_456D30();
             const std::uint64_t tick = platform::ReadTickCount64();
             const std::uint32_t gate = session.WorldScene().logoutToTownPending;
             if (submitPixels) {
@@ -3653,7 +3653,7 @@ void DrawNormalScene_51C7D0(session::ClientSession& session)
 
 waitFrame:
     if (submitPixels) {
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
     }
     ++worldScene.normalSceneWaitFrames;
     return;
@@ -3670,7 +3670,7 @@ inputTail:
 void CaptureSceneAndSelectEvenVariant_51D750(session::ClientSession& session)
 {
     if (cg::session::GetClientHost().CurrentSession() == &session) {
-        static_cast<void>(render::CopyBackToTemp());
+        render::CopyBackToTemp();
     }
     const std::uint32_t bits = static_cast<std::uint32_t>(
         platform::RandomRange_46FAF0(0, 35));
@@ -6537,7 +6537,7 @@ std::int32_t ProcessSceneSlideOut_51D790(
             break;
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         switch (mode) {
         case 4:
             for (std::int32_t row = 0; row < 480; ++row) {
@@ -6998,7 +6998,7 @@ std::int32_t ProcessSceneSlideIn_51E0D0(
             }
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         switch (mode) {
         case 4:
             for (std::int32_t row = 0; row < 480; ++row) {
@@ -7221,7 +7221,7 @@ std::int32_t ProcessSceneQuadrantTransition_51EC10(
             }
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         for (std::size_t index = 0; index < 4; ++index) {
             render::TextureSurface* const source = render::gCpuTempSurface;
             const auto y = static_cast<std::int16_t>(gQuadrantTransitionYFF47D0[index]);
@@ -7389,7 +7389,7 @@ std::int32_t ProcessSceneRandomTileTransition_51EF80(
             break;
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         std::array<std::int32_t, 4> rectangle;
         // 原两遍有不同的源读取顺序，先画状态2再画状态1。
         for (std::int32_t index = 0; index < 64; ++index) {
@@ -7469,7 +7469,7 @@ std::int32_t ProcessSceneGridScaleTransition_51F610(
             gImageTransitionScaleFF0D78 = value >= 0 ? 0 : 64;
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         std::int32_t index = 959;
         for (std::int32_t sourceY = 464; sourceY >= 0; sourceY -= 16) {
             for (std::int32_t sourceX = 620; sourceX >= 0; sourceX -= 20) {
@@ -7540,7 +7540,7 @@ static std::int32_t ProcessScanlineTransition(
             gImageTransitionScaleFF0D78 = direction >= 0 ? 0 : 480;
         }
 
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
         std::int32_t scale = gImageTransitionScaleFF0D78;
         if (scale > 0) {
             std::int32_t row = 0;
@@ -7634,7 +7634,7 @@ std::int32_t ProcessSceneCenterScanlineTransition_51FC90(
         gHalfTransitionScaleFF0F7C = mode == 0 ? 240 : 0;
     }
 
-    static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+    render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
     std::int32_t scale = gHalfTransitionScaleFF0F7C;
     std::array<std::int32_t, 4> upperRectangle;
     std::array<std::int32_t, 4> lowerRectangle;
@@ -10219,11 +10219,11 @@ void CaptureMapTilesForTransition_51D640(session::ClientSession& session)
     static_cast<void>(detail::InitializeMapProjectionOrigin_468F70(session));
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
-    static_cast<void>(render::ResetGraphicCache_456D30());
+    render::ResetGraphicCache_456D30();
     detail::LoadAndDrawMapTiles_469030(session);
     render::SortTextures_520790();
     if (submitPixels) {
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
     }
     const std::uint8_t previousC82204 = session.WorldScene().map.surfaceCacheEnabled;
     session.WorldScene().map.surfaceCacheEnabled = 0;
@@ -10231,12 +10231,12 @@ void CaptureMapTilesForTransition_51D640(session::ClientSession& session)
     render::DrawAllQueued_520DD0(session);
     session.WorldScene().map.surfaceCacheEnabled = previousC82204;
     if (submitPixels) {
-        static_cast<void>(render::CopyBackToTemp());
+        render::CopyBackToTemp();
     }
     render::gRenderQueueMode103CF10 = 1;
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
-    static_cast<void>(render::ResetGraphicCache_456D30());
+    render::ResetGraphicCache_456D30();
     const std::uint64_t tick = platform::ReadTickCount64();
     if (submitPixels) {
         platform::gLastRenderDt = static_cast<double>(tick);

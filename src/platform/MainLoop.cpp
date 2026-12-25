@@ -96,7 +96,7 @@ void ShowModeChange_458A40(session::ClientSession& session)
         std::bit_cast<std::int32_t>(std::uint32_t{0x80FFFFFF}),
         74, 54);
     render::SortTextures_520790();
-    static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+    render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
     render::gRenderQueueMode103CF10 = 0;
     render::DrawAllQueued_520DD0(session);
     render::gRenderQueueMode103CF10 = 1;

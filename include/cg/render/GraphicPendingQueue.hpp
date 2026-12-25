@@ -188,7 +188,7 @@ std::int32_t DrawRectangle(
     std::int16_t x, std::int16_t y, std::int16_t width, std::int16_t height,
     std::uint8_t layer, std::uint32_t color);
 
-// R03：借原 DrawGraphic 生产战斗背景记录，并标为独立缩放批次。
+// R03：入队成功后标为独立缩放批次，返回 DrawGraphic 的队列索引或负错误码。
 std::int32_t DrawBattleBackgroundScaled(
     std::uint8_t layer, std::int32_t imageNo, const GraphicDescriptor16* descriptor = nullptr);
 

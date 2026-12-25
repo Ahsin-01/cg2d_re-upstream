@@ -455,7 +455,7 @@ void DrawAllQueued_520DD0(session::ClientSession& session)
                 break;
             case 7:
                 if (submitPixels && session.WorldScene().map.surfaceCacheEnabled != 0) {
-                    static_cast<void>(CopyBackToTemp());
+                    CopyBackToTemp();
                 }
                 break;
             case 8:

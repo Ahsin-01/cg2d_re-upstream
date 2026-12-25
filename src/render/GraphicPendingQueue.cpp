@@ -314,7 +314,7 @@ void ApplyScreenRipple_521870(session::ClientSession& session, const bool submit
     }
 
     if (submitPixels) {
-        static_cast<void>(CopyBackToTemp());
+        CopyBackToTemp();
     }
 
     float xDelta;

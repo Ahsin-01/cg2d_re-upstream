@@ -40,20 +40,20 @@ void RebuildRenderer_466B80(session::ClientSession& session)
     if (sceneType == 10) {
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(ResetGraphicCache_456D30());
+        ResetGraphicCache_456D30();
         world::ResetMapDrawCacheCounts_46BD40();
         world::DrawMapScene_46CF60(session, 0);
-        static_cast<void>(cg::render::DrawBattleBackgroundScaled(
-            200, session.WorldScene().battle.backgroundImage));
+        cg::render::DrawBattleBackgroundScaled(
+            200, session.WorldScene().battle.backgroundImage);
         SortTextures_520790();
-        static_cast<void>(ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        ClearSurface_4512C0(session.WorldScene().backgroundColor);
         gRenderQueueMode103CF10 = 0;
         DrawAllQueued_520DD0(session);
-        static_cast<void>(CopyBackToTemp());
+        CopyBackToTemp();
         gRenderQueueMode103CF10 = previousQueueMode;
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
-        static_cast<void>(ResetGraphicCache_456D30());
+        ResetGraphicCache_456D30();
         platform::gLastRenderDt = static_cast<double>(platform::ReadTickCount64());
     } else if (sceneType == 9) {
         world::CaptureMapTilesForTransition_51D640(session);

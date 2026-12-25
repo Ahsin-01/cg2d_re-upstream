@@ -262,24 +262,24 @@ void CaptureBattleBackgroundSnapshot_43CB10(session::ClientSession& session)
     const bool submitPixels = cg::session::GetClientHost().CurrentSession() == &session;
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
-    static_cast<void>(render::ResetGraphicCache_456D30());
+    render::ResetGraphicCache_456D30();
     ResetMapDrawCacheCounts_46BD40();
     DrawMapScene_46CF60(session, 0);
     const std::int32_t imageNo = session.WorldScene().battle.backgroundImage;
-    static_cast<void>(cg::render::DrawBattleBackgroundScaled(200, imageNo));
+    cg::render::DrawBattleBackgroundScaled(200, imageNo);
     render::SortTextures_520790();
     if (submitPixels) {
-        static_cast<void>(render::ClearSurface_4512C0(session.WorldScene().backgroundColor));
+        render::ClearSurface_4512C0(session.WorldScene().backgroundColor);
     }
     render::gRenderQueueMode103CF10 = 0;
     render::DrawAllQueued_520DD0(session);
     if (submitPixels) {
-        static_cast<void>(render::CopyBackToTemp());
+        render::CopyBackToTemp();
     }
     render::gRenderQueueMode103CF10 = 1;
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
-    static_cast<void>(render::ResetGraphicCache_456D30());
+    render::ResetGraphicCache_456D30();
     session.WorldScene().battle.backgroundSnapshot = session.WorldScene().battle.backgroundImage;
 }
 
@@ -351,7 +351,7 @@ bool PrepareSessionBackground(session::ClientSession& session)
     if (!gSessionBackgroundInvalid) {
         return true;
     }
-    if (render::ClearSurface_4512C0(session.WorldScene().backgroundColor) != 0) {
+    if (FAILED(render::ClearSurface_4512C0(session.WorldScene().backgroundColor))) {
         return false;
     }
 
@@ -360,22 +360,22 @@ bool PrepareSessionBackground(session::ClientSession& session)
         && static_cast<std::uint32_t>(scene.sceneState) <= 6u) {
         render::gGraphicQueue.count = 0;
         render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         ResetMapDrawCacheCounts_46BD40();
         render::GraphicDescriptor16 descriptor {};
         detail::QueueMapLayers(session, scene.map.resourceMode == 1, 0, descriptor, false);
-        static_cast<void>(render::DrawBattleBackgroundScaled(200, scene.battle.backgroundImage));
+        render::DrawBattleBackgroundScaled(200, scene.battle.backgroundImage);
         render::SortTextures_520790(false);
         const std::uint32_t previousQueueMode = render::gRenderQueueMode103CF10;
         render::gRenderQueueMode103CF10 = 0;
         render::DrawAllQueued_520DD0(session);
-        const bool copied = render::CopyBackToTemp();
+        const int copyResult = render::CopyBackToTemp();
         render::gRenderQueueMode103CF10 = previousQueueMode;
         render::gGraphicQueue.count = 0;
         render::gTextQueue.count = 0;
-        static_cast<void>(render::ResetGraphicCache_456D30());
+        render::ResetGraphicCache_456D30();
         ResetMapDrawCacheCounts_46BD40();
-        if (!copied) {
+        if (copyResult != 0) {
             return false;
         }
     }
