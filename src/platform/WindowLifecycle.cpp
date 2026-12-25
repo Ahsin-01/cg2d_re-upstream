@@ -374,12 +374,35 @@ static void PaintFrame(HWND window) noexcept
 static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAssets& assets)
 {
     const FrameLayout layout = Layout(window);
-    assets.labels.resize(layout.count);
+    assets.labels.resize(layout.count == 0 ? 1 : layout.count);
     SessionCaptionAssets::TextRasterizer rasterizer;
     constexpr COLORREF titleColor = RGB(27, 29, 32);
     if (!SetColor(renderer, RGB(74, 78, 82)) || !SDL_RenderClear(renderer)
         || !Fill(renderer, layout.title, titleColor)) return false;
     const COLORREF textColor = gCaptionActive ? RGB(240, 242, 244) : RGB(159, 164, 170);
+    const auto drawLabel = [&](std::size_t index, const RECT& label, std::wstring name, COLORREF tint, int underline) {
+        const int width = label.right - label.left;
+        const int height = label.bottom - label.top;
+        if (name.empty() || width <= 0 || height <= 0) return true;
+        std::replace_if(name.begin(), name.end(), [](wchar_t c) { return c == L'\r' || c == L'\n'; }, L' ');
+        auto& cached = assets.labels[index];
+        if (!cached.texture || cached.text != name || cached.width != width
+            || cached.height != height || cached.dpi != layout.dpi) {
+            auto texture = rasterizer.MakeLabel(renderer, name, width, height, layout.dpi);
+            if (!texture) return false;
+            cached = {std::move(name), width, height, layout.dpi, std::move(texture)};
+        }
+        // 下划线只影响本次采样范围，不影响居中排版和文字缓存。
+        const SDL_FRect source {0, 0, float(width), float(height - underline)};
+        const SDL_FRect dest {float(label.left), float(label.top), source.w, source.h};
+        return SDL_SetTextureColorMod(cached.texture.get(), GetRValue(tint), GetGValue(tint), GetBValue(tint))
+            && SDL_RenderTexture(renderer, cached.texture.get(), &source, &dest);
+    };
+    if (layout.count == 0) {
+        const int gap = Scale(8, layout.dpi);
+        const RECT label {layout.add.right + gap, layout.title.top, layout.minimize.left - gap, layout.title.bottom};
+        if (!drawLabel(0, label, gTitle, textColor, 0)) return false;
+    }
     for (std::size_t index = 0; index < layout.count; ++index) {
         const auto& entry = gEntries[layout.first + index];
         const RECT tab = TabRect(layout, index);
@@ -396,24 +419,9 @@ static bool DrawCaption(HWND window, SDL_Renderer* renderer, SessionCaptionAsset
             && !Fill(renderer, close, RGB(160, 45, 53))) return false;
         if (!Symbol(renderer, close, Button::CloseSession, textColor, layout.dpi)) return false;
         const RECT label {tab.left + Scale(10, layout.dpi), tab.top, close.left - Scale(4, layout.dpi), tab.bottom};
-        const int width = label.right - label.left;
-        const int height = label.bottom - label.top;
         std::wstring name = entry.label + (entry.disconnected ? L" [断线]" : L"") + entry.details;
-        std::replace_if(name.begin(), name.end(), [](wchar_t c) { return c == L'\r' || c == L'\n'; }, L' ');
-        if (name.empty() || width <= 0 || height <= 0) continue;
-        auto& cached = assets.labels[index];
-        if (!cached.texture || cached.text != name || cached.width != width
-            || cached.height != height || cached.dpi != layout.dpi) {
-            auto texture = rasterizer.MakeLabel(renderer, name, width, height, layout.dpi);
-            if (!texture) return false;
-            cached = {std::move(name), width, height, layout.dpi, std::move(texture)};
-        }
         const COLORREF tint = entry.disconnected ? RGB(229, 180, 93) : textColor;
-        // 下划线只影响本次采样范围，不影响居中排版和文字缓存。
-        const SDL_FRect source {0, 0, float(width), float(height - (entry.selected ? Scale(2, layout.dpi) : 0))};
-        const SDL_FRect dest {float(label.left), float(label.top), source.w, source.h};
-        if (!SDL_SetTextureColorMod(cached.texture.get(), GetRValue(tint), GetGValue(tint), GetBValue(tint))
-            || !SDL_RenderTexture(renderer, cached.texture.get(), &source, &dest)) return false;
+        if (!drawLabel(index, label, std::move(name), tint, entry.selected ? Scale(2, layout.dpi) : 0)) return false;
     }
     for (const auto button : {Button::New, Button::Previous, Button::Next, Button::Minimize, Button::Close}) {
         const RECT& rect = ButtonRect(layout, button);
