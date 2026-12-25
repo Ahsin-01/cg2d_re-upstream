@@ -384,9 +384,9 @@ void WindowRuntime_IncrementOperationCount(session::ClientSession& session); // 
 // 原函数：0x00479660。
 void WindowRuntime_DecrementOperationCount(session::ClientSession& session); // 原操作计数减1及严格零时的退出发送/技能状态刷新。
 // 原函数：0x0047D170。
-std::int32_t WindowCraft_SetPreviewPositions(
+void WindowCraft_SetPreviewPositions(
     WindowInstance* window, std::int32_t anchor, std::int32_t first, std::int32_t second,
-    std::int32_t dx, std::int32_t dy); // 双预览定位/显隐，返回原36B元素数值偏移。
+    std::int32_t dx, std::int32_t dy); // 设置双预览位置和显隐。
 // 原函数：0x0047D220。
 WindowAnimationData* WindowCraft_ConfigurePreviews_47D220(
     WindowInstance* window, std::int32_t first, std::int32_t second,
@@ -839,7 +839,7 @@ void WindowDrag_Reset(session::ClientSession& session); // 仅阶段4/5调用mes
 // 原函数：0x00503CB0。
 std::int32_t WindowRuntime_CycleNameMode(); // 73ECBC先减后负值归2，返回归位前结果。
 // 原函数：0x004A6D80。
-std::int32_t WindowChat_ResetState(session::ClientSession& session); // 聊天初始范围、回看、数量、调整请求和颜色。
+void WindowChat_ResetState(session::ClientSession& session); // 聊天初始范围、回看、数量、调整请求和颜色。
 // 原函数：0x004C9130。
 std::int32_t WindowRuntime_SaveSettings(session::ClientSession& session); // 打开成功才捕获并保存；原打开失败同样返回1。
 // 原函数：0x004A53D0。
@@ -849,13 +849,13 @@ void WindowRuntime_Initialize(session::ClientSession& session); // 初始化窗�
 // 原函数：0x004B5A90。
 void WindowMessageBoard_ResetRecords(session::ClientSession& session); // 四条记录只清已证字段和四个文本首字节。
 // 原函数：0x004B6970。
-std::int32_t WindowMessageBoard_ReceiveRecords(session::ClientSession& session, std::int32_t flags, char* text); // 原位反转义后生产同源四记录。
+void WindowMessageBoard_ReceiveRecords(session::ClientSession& session, std::int32_t flags, char* text); // 原位反转义后生产同源四记录。
 // 原函数：0x004A5390。
-std::int32_t WindowMail_ResetComposeState(session::ClientSession& session); // 五组选择槽及D2F0B8已证前缀重置。
+void WindowMail_ResetComposeState(session::ClientSession& session); // 五组选择槽及D2F0B8已证前缀重置。
 // 原函数：0x0048C150。
-std::int32_t WindowPetList_ResetSelection(session::ClientSession& session); // 所选宠物与两组五槽按原序重置。
+void WindowPetList_ResetSelection(session::ClientSession& session); // 所选宠物与两组五槽按原序重置。
 // 原函数：0x004A0940。
-std::int32_t WindowMail_ResetSelectionState(session::ClientSession& session); // D67B40七槽交错清零。
+void WindowMail_ResetSelectionState(session::ClientSession& session); // D67B40七槽交错清零。
 // 原函数：0x004A3600。
 std::int32_t WindowMail_DeleteContact(WindowInstance& callbackWindow, ElementId elementId, std::int32_t unusedState); // FPkR发送、重读清理及保存。
 // 原函数：0x004A3660。
@@ -912,13 +912,13 @@ std::int32_t WindowGuildDetails_CanEdit(session::ClientSession& session, std::in
 // 原函数：0x004A3990。
 std::int32_t WindowGuildDetails_CanEditRank(session::ClientSession& session, std::int32_t index, std::int32_t mask); // 当前职级门禁通过后读取指定职级。
 // 原函数：0x004CC6A0。
-std::int32_t WindowBlacklist_ResetState(session::ClientSession& session); // 三个UI数值依序写5/0/0。
+void WindowBlacklist_ResetState(session::ClientSession& session); // 三个UI数值依序写5/0/0。
 // 原函数：0x004CBD30。
 void WindowAdventureLog_InitializeDate(session::ClientSession& session); // 首次借用会话日历并写同源日志文件名。
 // 原函数：0x004A8330。
 WindowInstance* WindowChat_SwitchMode(session::ClientSession& session); // 标旧聊天窗关闭、开另一窗后发布模式，透传新窗T*。
 // 原函数：0x004A6DB0。
-std::int32_t WindowChat_ResetScrollRequests(session::ClientSession& session); // 仅重置回看、两调整请求与数量。
+void WindowChat_ResetScrollRequests(session::ClientSession& session); // 仅重置回看、两调整请求与数量。
 // 原函数：0x0044B170。
 std::int32_t WindowChat_ClearHistory(session::ClientSession& session); // 清512条日志首字节，再清数量与回看。
 // 原函数：0x004A7710。

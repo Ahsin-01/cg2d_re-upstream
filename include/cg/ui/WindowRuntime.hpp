@@ -273,9 +273,9 @@ void WindowTrade_ReceiveTargetReply(cg::network::CgConnection& networkConnection
 // 原函数：0x0050E3F0。
 void WindowTrade_ReceiveStartReply(cg::network::CgConnection& networkConnection, char* text, std::int32_t unusedValue); // 特殊状态发送拒绝；正常路径原位反转义。
 // 原函数：0x0050E440。
-std::int32_t WindowTrade_ReceiveCancelReply(cg::network::CgConnection& networkConnection);
+void WindowTrade_ReceiveCancelReply(cg::network::CgConnection& networkConnection);
 // 原函数：0x0050E470。
-std::int32_t WindowTrade_ReceiveStateReply(cg::network::CgConnection& networkConnection, std::int32_t value);
+void WindowTrade_ReceiveStateReply(cg::network::CgConnection& networkConnection, std::int32_t value);
 // 原函数：0x0050E4A0。
 void WindowTrade_ReceiveItemReply(cg::network::CgConnection& networkConnection, const char* text);
 // 原函数：0x0050E4D0。
@@ -283,7 +283,7 @@ void WindowTrade_ReceivePetReply(cg::network::CgConnection& networkConnection, s
 // 原函数：0x0050E500。
 void WindowTrade_ReceivePetSkillReply(cg::network::CgConnection& networkConnection, std::int32_t index, const char* text);
 // 原函数：0x0050E530。
-std::int32_t WindowTrade_ReceiveRemoteResetReply(cg::network::CgConnection& networkConnection); // 清第0组，返回D2E2B0改写前值。
+void WindowTrade_ReceiveRemoteResetReply(cg::network::CgConnection& networkConnection); // 清第0组，D2E2B0为2时改为1。
 // 原函数：0x0050E570。
 void WindowTrade_ReceiveCloseReply(cg::network::CgConnection& networkConnection, std::int32_t value); // 关闭只置标志，弃原混合返回。
 

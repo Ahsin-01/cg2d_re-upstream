@@ -181,11 +181,10 @@ std::int32_t AdvanceServerLoginConnection_508360(network::CgConnection& connecti
 } // namespace detail
 
 // 原函数：0x0045D980。
-std::int32_t ResetValues_45D980(network::CgConnection& connection)
+void ResetValues_45D980(network::CgConnection& connection)
 {
     auto& request = connection.LoginRequests();
     request.serverConnectionPhase = 0;
-    return 0;
 }
 
 // 原函数：0x0045D990。

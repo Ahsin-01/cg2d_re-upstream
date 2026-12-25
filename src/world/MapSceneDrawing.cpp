@@ -246,7 +246,7 @@ static void QueueMapLayers(session::ClientSession& session,
     }
 
     SortAndMergeMapDrawCache_46C2F0();
-    static_cast<void>(QueueMergedMapDrawCache_46C1C0());
+    QueueMergedMapDrawCache_46C1C0();
 }
 
 // 原函数：0x00469020。
@@ -263,7 +263,7 @@ void CaptureBattleBackgroundSnapshot_43CB10(session::ClientSession& session)
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
     static_cast<void>(render::ResetGraphicCache_456D30());
-    static_cast<void>(ResetMapDrawCacheCounts_46BD40());
+    ResetMapDrawCacheCounts_46BD40();
     DrawMapScene_46CF60(session, 0);
     const std::int32_t imageNo = session.WorldScene().battle.backgroundImage;
     static_cast<void>(cg::render::DrawBattleBackgroundScaled(200, imageNo));
@@ -361,7 +361,7 @@ bool PrepareSessionBackground(session::ClientSession& session)
         render::gGraphicQueue.count = 0;
         render::gTextQueue.count = 0;
         static_cast<void>(render::ResetGraphicCache_456D30());
-        static_cast<void>(ResetMapDrawCacheCounts_46BD40());
+        ResetMapDrawCacheCounts_46BD40();
         render::GraphicDescriptor16 descriptor {};
         detail::QueueMapLayers(session, scene.map.resourceMode == 1, 0, descriptor, false);
         static_cast<void>(render::DrawBattleBackgroundScaled(200, scene.battle.backgroundImage));
@@ -374,7 +374,7 @@ bool PrepareSessionBackground(session::ClientSession& session)
         render::gGraphicQueue.count = 0;
         render::gTextQueue.count = 0;
         static_cast<void>(render::ResetGraphicCache_456D30());
-        static_cast<void>(ResetMapDrawCacheCounts_46BD40());
+        ResetMapDrawCacheCounts_46BD40();
         if (!copied) {
             return false;
         }

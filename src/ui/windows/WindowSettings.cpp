@@ -567,11 +567,11 @@ static std::int32_t WindowSettings_Draw(WindowInstance& callbackWindow, const st
 static void WindowSettings_Release(WindowInstance& releasedWindow)
 {
     login::detail::CaptureAudioPreferences_520470(*releasedWindow.ownerSession);
-    static_cast<void>(login::detail::CaptureClientPreferenceBytes_520590(*releasedWindow.ownerSession));
+    login::detail::CaptureClientPreferenceBytes_520590(*releasedWindow.ownerSession);
     const std::int32_t selected = releasedWindow.ownerSession->Connection().LoginRequests().selectedCharacterIndex;
-    static_cast<void>(login::detail::CaptureCharacterDisplaySettings_520510(*releasedWindow.ownerSession, selected));
-    static_cast<void>(login::detail::CapturePresetChatTexts_520640(*releasedWindow.ownerSession));
-    static_cast<void>(login::detail::CaptureContactSortMode_5206F0(*releasedWindow.ownerSession));
+    login::detail::CaptureCharacterDisplaySettings_520510(*releasedWindow.ownerSession, selected);
+    login::detail::CapturePresetChatTexts_520640(*releasedWindow.ownerSession);
+    login::detail::CaptureContactSortMode_5206F0(*releasedWindow.ownerSession);
     static_cast<void>(login::detail::SaveCurrentLoginRecord_520200(*releasedWindow.ownerSession));
     static_cast<void>(audio::PlaySe_52C450(*releasedWindow.ownerSession, 57, 320));
 }

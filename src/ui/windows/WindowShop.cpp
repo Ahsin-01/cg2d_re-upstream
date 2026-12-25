@@ -3152,7 +3152,7 @@ static std::int32_t WindowShop_HandleItemIcon(WindowInstance& callbackWindow, co
         shop.tooltipIndex = item + 100;
     }
     if (record->allowed == 0) {
-        static_cast<void>(render::ClearTextQueueTail_456D50(3));
+        render::ClearTextQueueTail_456D50(3);
         const WindowInstance* const window = currentWindow;
         auto* const elementPtr = window->FindElementById(elementId);
         if (elementPtr) {
@@ -3554,7 +3554,7 @@ static std::int32_t WindowShop_HandleInventory(WindowInstance& callbackWindow, c
             }
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(
         0, 0, 3, 1, 0, L"", 0, 0));
     switch (std::bit_cast<std::int8_t>(materialState.shopMode)) {
@@ -3732,7 +3732,7 @@ static std::int32_t WindowShop_HandleConfirmation(WindowInstance& callbackWindow
     cg::yobi::DrawNineGrid_49BE00(
         245300, panelX, panelY, 640, 383, 226, -1,
         std::bit_cast<std::int32_t>(std::uint32_t{0x80FFFFFF}), 74, 54);
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     return 1;
 }
 

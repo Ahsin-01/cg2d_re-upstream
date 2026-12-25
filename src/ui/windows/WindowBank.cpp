@@ -275,7 +275,7 @@ void WindowBank_DrawOwnPetTooltip(
         return;
     }
     constexpr std::int8_t color = std::bit_cast<std::int8_t>(std::uint8_t{138});
-    static_cast<void>(render::ClearTextQueueTail_456D50(textLayer));
+    render::ClearTextQueueTail_456D50(textLayer);
     static_cast<void>(render::DrawText_456780(
         0, 0, textLayer, 13, 0, L"", 0, 0));
     const wchar_t* const name =
@@ -325,7 +325,7 @@ void WindowBank_DrawStoredPetTooltip(
         return;
     }
     constexpr std::int8_t color = std::bit_cast<std::int8_t>(std::uint8_t{138});
-    static_cast<void>(render::ClearTextQueueTail_456D50(textLayer));
+    render::ClearTextQueueTail_456D50(textLayer);
     static_cast<void>(render::DrawText_456780(
         0, 0, textLayer, 13, color, L"", 0, 0));
     static_cast<void>(render::DrawText_456780(
@@ -966,7 +966,7 @@ static std::int32_t WindowBank_HandleOwnItems(WindowInstance& callbackWindow, co
             }
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(
         0, 0, 3, 1, 0, L"", 0, 0));
     descriptor.color = color;
@@ -1174,7 +1174,7 @@ static std::int32_t WindowBank_HandleStoredItems(WindowInstance& callbackWindow,
             WindowRuntime_States(*callbackWindow.ownerSession)[WindowId_Bank].actionFlags1C = static_cast<std::uint32_t>(hovered + 100);
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(
         0, 0, 3, 1, 0, L"", 0, 0));
     descriptor.color = color;

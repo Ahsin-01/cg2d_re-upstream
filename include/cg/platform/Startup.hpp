@@ -51,7 +51,7 @@ extern std::int32_t gVersionPatch;    // 原 0x9A7F60。
 // 原函数：0x004659F0。
 void ParseClientVersion();                // 原 0x4659F0。
 // 原函数：0x00465A20。
-std::uint32_t CaptureDesktopColor();      // 原 0x465A20。
+void CaptureDesktopColor();      // 原 0x465A20。
 // 原函数：0x00465A30。
 void SetWindowedDesktopColor();           // 原 0x465A30。
 // 原函数：0x00532E70。

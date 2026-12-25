@@ -367,7 +367,7 @@ static std::int32_t WindowMailCompose_HandleRecipients(WindowInstance& callbackW
                 combined = std::to_wstring(key) + L"|" + escapedName + L"|" + escapedText;
                 packet = input::EscapeTextAndNotify(combined, 1024);
                 static_cast<void>(callbackWindow.ownerSession->Connection().SendMiniMail(packet, 0));
-                static_cast<void>(world::detail::FormatMailTimestamp_534520(*callbackWindow.ownerSession, timestamp));
+                world::detail::FormatMailTimestamp_534520(*callbackWindow.ownerSession, timestamp);
                 const std::int32_t currentContact = business.prefixD2F0B8.value04;
                 world::detail::PrependMiniMailMessage_5343C0(*callbackWindow.ownerSession, currentContact, 1, timestamp, storedText);
                 static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 78, 320));

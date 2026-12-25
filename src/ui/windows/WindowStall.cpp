@@ -206,7 +206,7 @@ static std::int32_t WindowStall_ScrollPetCandidates(WindowInstance& callbackWind
 static std::int32_t WindowStall_TabCategory(WindowInstance& callbackWindow, ElementId elementId, std::int32_t state); // 类别页签及七项候选控件原序显隐。
 
 // 原函数：0x004CFE70。
-static std::int32_t WindowStall_SubmitListings(WindowInstance* callbackWindow); // 槽序上架组包、转义发送及同源保存记录回写，返回0。
+static void WindowStall_SubmitListings(WindowInstance* callbackWindow); // 槽序上架组包、转义发送及同源保存记录回写。
 
 // 原函数：0x004D0230。
 static std::int32_t WindowStall_DrawTooltipOverlay(WindowInstance& callbackWindow, ElementId elementId, std::int32_t state); // 共用提示覆盖层，只返回hover位。
@@ -913,7 +913,7 @@ static std::int32_t WindowStall_HandleButtons(WindowInstance& callbackWindow, co
                 callbackWindow.ownerSession->UiFrame().native.stall.openForBusiness = gate == 0 ? 1 : 0;
                 callbackWindow.ownerSession->UiFrame().native.stall.itemSelection = -1;
                 callbackWindow.ownerSession->UiFrame().native.stall.petSelection = -1;
-                static_cast<void>(WindowStall_SubmitListings(&callbackWindow));
+                WindowStall_SubmitListings(&callbackWindow);
             }
             break;
         case WindowStallElementId::HandleButtons_32:
@@ -1035,10 +1035,10 @@ static std::int32_t WindowStall_HandleButtons(WindowInstance& callbackWindow, co
 }
 
 // 原函数：0x004CFE70。
-static std::int32_t WindowStall_SubmitListings(WindowInstance* callbackWindow)
+static void WindowStall_SubmitListings(WindowInstance* callbackWindow)
 {
     WindowInstance* const currentWindow = callbackWindow;
-    if (!currentWindow) return 0;
+    if (!currentWindow) return;
     auto& inputs = currentWindow->ownerSession->UiFrame().native.inputs;
     std::wstring buffer;
     std::wstring name = L"无名店铺";
@@ -1111,7 +1111,6 @@ static std::int32_t WindowStall_SubmitListings(WindowInstance* callbackWindow)
     callbackWindow->ownerSession->UiFrame().native.stall.messageMode = 0;
     callbackWindow->ownerSession->UiFrame().native.stall.messageValue = 0;
     if (auto* const drawTooltipOverlayElement = window->FindElementById(WindowStallElementId::DrawTooltipOverlay); drawTooltipOverlayElement) drawTooltipOverlayElement->visible = 1;
-    return 0;
 }
 
 // 原函数：0x004D0230。
@@ -1171,7 +1170,7 @@ static void WindowStall_DrawPetSkills(session::ClientSession& session,
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
     const wchar_t* const text = pet.techniquesD8[skillIndex].name.data();
     if (*text != '\0') {
-        static_cast<void>(render::ClearTextQueueTail_456D50(5));
+        render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(
             0, 0, 5, 1, 0, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
@@ -1202,7 +1201,7 @@ static void WindowStall_DrawPetDetails(
     const std::uint32_t color = 0xFFFFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     const wchar_t* const title = pet.name6AC.data();

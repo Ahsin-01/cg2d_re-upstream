@@ -327,7 +327,7 @@ std::int32_t InitLoading_457B10(network::CgConnection& connection)
         UpdateCursor_506E00(connection.Owner());
         render::SortTextures_520790();
         UpdateQueuedTextAndGraphicHover_507140(connection.Owner());
-        static_cast<void>(render::UpdatePalette_450BB0());
+        render::UpdatePalette_450BB0();
         ClearKeyFlags_459760(connection.Owner());
         const double threshold = gFrameThreshold + gLastRenderDt;
         const std::uint64_t tick = ReadTickCount64();

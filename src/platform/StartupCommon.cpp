@@ -23,13 +23,11 @@ void ParseClientVersion()
 
 // 原函数：0x00465A20。
 __declspec(noinline)
-std::uint32_t CaptureDesktopColor()
+void CaptureDesktopColor()
 {
     VM_LIGHT_START
-    const std::uint32_t color = GetSysColor(COLOR_BACKGROUND);
-    gDesktopColor = color;
+    gDesktopColor = GetSysColor(COLOR_BACKGROUND);
     VM_LIGHT_END
-    return color;
 }
 
 // 原函数：0x00532E70。

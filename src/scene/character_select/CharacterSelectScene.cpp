@@ -197,11 +197,10 @@ static std::uint8_t ReadCreationSnapshotByte(const std::int32_t& value)
 }
 
 // 原函数：0x0050E770。
-std::uint8_t HandlePukVersionReply_50E770(cg::network::CgConnection& networkConnection, const std::int32_t pukVersion)
+void HandlePukVersionReply_50E770(cg::network::CgConnection& networkConnection, const std::int32_t pukVersion)
 {
     const std::uint8_t version = static_cast<std::uint8_t>(pukVersion);
     networkConnection.PukVersion() = version;
-    return version;
 }
 
 // 原函数：0x0045E7B0。
@@ -667,7 +666,7 @@ std::int32_t UpdateCharacterAppearanceSelection_462930(network::CgConnection& co
 }
 
 // 原函数：0x00463100。
-std::uint32_t InitializeCharacterCreationAttributes_463100(network::CgConnection& connection)
+void InitializeCharacterCreationAttributes_463100(network::CgConnection& connection)
 {
     auto& draft = connection.CharacterSelectUi().creationDraft;
     cg::yobi::YobiAction* const first = draft.createActions[0];
@@ -697,7 +696,6 @@ std::uint32_t InitializeCharacterCreationAttributes_463100(network::CgConnection
         draft.attributePhase9A5AFC = 1;
         draft.graphicGeneration9A4B88 = version >= 5 ? 1 : 0;
     }
-    return version;
 }
 
 // 原函数：0x004631D0。
@@ -1136,7 +1134,7 @@ std::int32_t UpdateCharacterCreationAttributes_4631D0(network::CgConnection& con
 }
 
 // 原函数：0x004642C0。
-std::int32_t SaveCharacterCreationDraftSnapshot_4642C0(network::CgConnection& connection)
+void SaveCharacterCreationDraftSnapshot_4642C0(network::CgConnection& connection)
 {
     auto& draft = connection.CharacterSelectUi().creationDraft;
     auto& submission = connection.CharacterSelectUi().creationSubmission;
@@ -1170,11 +1168,10 @@ std::int32_t SaveCharacterCreationDraftSnapshot_4642C0(network::CgConnection& co
     snapshot.input9A4F38 = draft.input9A51E8;
     snapshot.value9A5664 = value9A5668;
     snapshot.value9A5954 = value9A4B80;
-    return value9A4B80;
 }
 
 // 原函数：0x00464380。
-std::uint8_t RestoreCharacterCreationDraftSnapshot_464380(network::CgConnection& connection)
+void RestoreCharacterCreationDraftSnapshot_464380(network::CgConnection& connection)
 {
     auto& draft = connection.CharacterSelectUi().creationDraft;
     auto& snapshot = connection.CharacterSelectUi().creationSnapshot;
@@ -1209,7 +1206,6 @@ std::uint8_t RestoreCharacterCreationDraftSnapshot_464380(network::CgConnection&
     draft.styleIndex9A5668 = value9A5664;
     draft.input9A51E8 = snapshot.input9A4F38;
     draft.colorIndex9A4B80 = value9A5954;
-    return value9A5954;
 }
 
 // 原函数：0x00464290。

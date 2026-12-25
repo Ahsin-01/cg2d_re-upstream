@@ -57,7 +57,7 @@ using WindowTradePanelCallback = void (*)(
 static void WindowItem_DrawPetTooltip(session::ClientSession& session, std::int32_t side, std::int32_t index, std::int32_t page);
 
 // 原函数：0x004E5710。
-static std::int32_t WindowTrade_ResetRemoteItems(session::ClientSession& session, std::int32_t side); // 先清侧状态，再清物品/宠物整组。
+static void WindowTrade_ResetRemoteItems(session::ClientSession& session, std::int32_t side); // 先清侧状态，再清物品/宠物整组。
 
 // 原函数：0x004E52B0。
 static void WindowTrade_CopyOwnPet(session::ClientSession& session, std::int32_t side); // 同源玩家宠物属性、20项技能及6个装备名称复制。
@@ -98,13 +98,13 @@ static std::int32_t WindowTrade_Draw(WindowInstance& callbackWindow, std::int32_
 static std::int32_t WindowTrade_AddItem(session::ClientSession& session, std::int32_t index, std::int32_t slot); // 空槽领取并标记物品。
 
 // 原函数：0x004AFFB0。
-static std::int32_t WindowTrade_SwapSelectedItems(session::ClientSession& session, std::int32_t first, std::int32_t second); // 仅交换选择槽字节。
+static void WindowTrade_SwapSelectedItems(session::ClientSession& session, std::int32_t first, std::int32_t second); // 仅交换选择槽字节。
 
 // 原函数：0x004B0060。
 static std::int32_t WindowTrade_AddPet(session::ClientSession& session, std::int32_t index, std::int32_t slot); // 空槽领取并标记宠物。
 
 // 原函数：0x004B00C0。
-static std::int32_t WindowTrade_SwapSelectedPets(session::ClientSession& session, std::int32_t first, std::int32_t second);
+static void WindowTrade_SwapSelectedPets(session::ClientSession& session, std::int32_t first, std::int32_t second);
 
 // 原函数：0x004B1940。
 static void WindowTrade_HandleOwnInventory(
@@ -519,13 +519,12 @@ static std::int32_t WindowTrade_AddItem(session::ClientSession& session, const s
 }
 
 // 原函数：0x004AFFB0。
-static std::int32_t WindowTrade_SwapSelectedItems(session::ClientSession& session, const std::int32_t first, const std::int32_t second)
+static void WindowTrade_SwapSelectedItems(session::ClientSession& session, const std::int32_t first, const std::int32_t second)
 {
     auto& trade = session.UiFrame().native.trade;
     const std::uint8_t previous = trade.itemSlots[first];
     trade.itemSlots[first] = trade.itemSlots[second];
     trade.itemSlots[second] = previous;
-    return first;
 }
 
 // 原函数：0x004B0060。
@@ -541,13 +540,12 @@ static std::int32_t WindowTrade_AddPet(session::ClientSession& session, const st
 }
 
 // 原函数：0x004B00C0。
-static std::int32_t WindowTrade_SwapSelectedPets(session::ClientSession& session, const std::int32_t first, const std::int32_t second)
+static void WindowTrade_SwapSelectedPets(session::ClientSession& session, const std::int32_t first, const std::int32_t second)
 {
     auto& trade = session.UiFrame().native.trade;
     const std::uint8_t previous = trade.petSlots[first];
     trade.petSlots[first] = trade.petSlots[second];
     trade.petSlots[second] = previous;
-    return first;
 }
 
 // 原函数：0x004AFF70。
@@ -871,7 +869,7 @@ static void WindowTrade_DrawPetRow(
     std::uint16_t used = record->used;
     if (used != 0) {
         constexpr std::int8_t color = std::bit_cast<std::int8_t>(std::uint8_t{138});
-        static_cast<void>(render::ClearTextQueueTail_456D50(textLayer));
+        render::ClearTextQueueTail_456D50(textLayer);
         static_cast<void>(render::DrawText_456780(
             0, 0, textLayer, 8, color, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
@@ -1222,7 +1220,7 @@ static void WindowTrade_HandleOwnInventory(
         }
         trade.valueD2EA20 = 0;
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(
         0, 0, 3, 1, 0, L"", 0, 0));
     dimmed = *descriptor;
@@ -1614,7 +1612,7 @@ static void WindowTrade_HandleSelectedItem(
                     static_cast<void>(WindowTrade_AddItem(session, target, source));
                 }
             } else if (kind == 6) {
-                static_cast<void>(WindowTrade_SwapSelectedItems(session, source, target));
+                WindowTrade_SwapSelectedItems(session, source, target);
             }
             WindowDrag_Reset(session);
             break;
@@ -1702,7 +1700,7 @@ static void WindowTrade_HandleSelectedItem(
             static_cast<void>(WindowTrade_RemoveItem(session, position));
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(
         0, 0, 3, 1, 0, L"", 0, 0));
     for (std::int32_t position = 0; position < 20; ++position) {
@@ -1793,7 +1791,7 @@ static void WindowTrade_HandleSelectedPet(
                         static_cast<void>(WindowTrade_AddPet(session, target, source));
                     }
                 } else if (kind == 7) {
-                    static_cast<void>(WindowTrade_SwapSelectedPets(session, source, target));
+                    WindowTrade_SwapSelectedPets(session, source, target);
                 }
                 WindowDrag_Reset(session);
             }
@@ -2036,7 +2034,7 @@ static void WindowTrade_HandleRemoteItem(
             }
             trade.valueD2EA20 = 2;
         }
-        static_cast<void>(render::ClearTextQueueTail_456D50(3));
+        render::ClearTextQueueTail_456D50(3);
         static_cast<void>(render::DrawText_456780(
             0, 0, 3, 1, 0, L"", 0, 0));
         for (std::int32_t slot = 0; slot < 20; ++slot) {
@@ -2164,7 +2162,7 @@ static void WindowTrade_DrawRemotePetSkillRow(
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
     const wchar_t* const text = storage.pets[index].techniques[skill].name.data();
     if (*text != '\0') {
-        static_cast<void>(render::ClearTextQueueTail_456D50(5));
+        render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(
             0, 0, 5, 1, 0, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
@@ -2188,7 +2186,7 @@ static void WindowTrade_DrawPetEquipmentRow(
     descriptor.color = 0xFFFFFFFFu;
     descriptor.mixFlags = render::GraphicMixFlag_OriginalPalette;
     if (!name.empty()) {
-        static_cast<void>(render::ClearTextQueueTail_456D50(5));
+        render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(0, 0, 5, 1, 0, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
             static_cast<std::int16_t>(x + 7), static_cast<std::int16_t>(y + 2),
@@ -2229,7 +2227,7 @@ void WindowTrade_DrawRemotePetTooltip(
     const std::uint32_t color = 0xFFFFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     const wchar_t* const title = record->speciesName.c_str();
@@ -2326,7 +2324,7 @@ static void WindowTrade_DrawSelectedPetSkillRow(
     const wchar_t* const text =
         trade.pets[index + shortSide * 5].techniques[skill].name.data();
     if (*text != '\0') {
-        static_cast<void>(render::ClearTextQueueTail_456D50(5));
+        render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(
             0, 0, 5, 1, 0, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
@@ -2364,7 +2362,7 @@ static void WindowTrade_DrawSelectedPetTooltip(
     const std::uint32_t color = 0xFFFFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     const wchar_t* const title = record->speciesName.c_str();
@@ -2451,7 +2449,7 @@ static void WindowTrade_DrawOwnPetSkillRow(
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
     const wchar_t* const text = pet.techniquesD8[skillIndex].name.data();
     if (*text != '\0') {
-        static_cast<void>(render::ClearTextQueueTail_456D50(5));
+        render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(
             0, 0, 5, 1, 0, L"", 0, 0));
         static_cast<void>(render::DrawText_456780(
@@ -2484,7 +2482,7 @@ std::int32_t WindowTrade_DrawOwnPetTooltip(
     const std::uint32_t color = 0xFFFFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     const wchar_t* const title = pet.name6AC.data();
@@ -2880,7 +2878,7 @@ static void WindowTrade_CopyOwnPet(session::ClientSession& session, const std::i
 }
 
 // 原函数：0x004E5710。
-static std::int32_t WindowTrade_ResetRemoteItems(session::ClientSession& session, const std::int32_t side)
+static void WindowTrade_ResetRemoteItems(session::ClientSession& session, const std::int32_t side)
 {
     auto& trade = session.UiFrame().native.trade;
     if (side == 0) {
@@ -2890,7 +2888,6 @@ static std::int32_t WindowTrade_ResetRemoteItems(session::ClientSession& session
     }
     std::fill_n(trade.items.data() + side * 20, 20, WindowTradeItem{});
     std::fill_n(trade.pets.data() + side * 5, 5, WindowTradePet{});
-    return 0;
 }
 
 // 原函数：0x004E5770。
@@ -3090,35 +3087,33 @@ void WindowTrade_ReceiveStartReply(cg::network::CgConnection& networkConnection,
 }
 
 // 原函数：0x0050E440。
-std::int32_t WindowTrade_ReceiveCancelReply(cg::network::CgConnection& connection)
+void WindowTrade_ReceiveCancelReply(cg::network::CgConnection& connection)
 {
     auto& trade = connection.Owner().UiFrame().native.trade;
     const std::int32_t scene = connection.Owner().WorldScene().gameplayRepliesSuppressed;
     if (scene != 0) {
-        return scene;
+        return;
     }
     const std::int32_t gate = world::ReadRippleGateOnce(connection.Owner());
     if (gate != 0) {
-        return gate;
+        return;
     }
     trade.valueCC4224 = 1;
-    return gate;
 }
 
 // 原函数：0x0050E470。
-std::int32_t WindowTrade_ReceiveStateReply(cg::network::CgConnection& connection, const std::int32_t value)
+void WindowTrade_ReceiveStateReply(cg::network::CgConnection& connection, const std::int32_t value)
 {
     auto& trade = connection.Owner().UiFrame().native.trade;
     const std::int32_t scene = connection.Owner().WorldScene().gameplayRepliesSuppressed;
     if (scene != 0) {
-        return scene;
+        return;
     }
     const std::int32_t gate = world::ReadRippleGateOnce(connection.Owner());
     if (gate != 0) {
-        return gate;
+        return;
     }
     trade.valueCF4688 = value;
-    return value;
 }
 
 // 原函数：0x0050E4A0。
@@ -3164,24 +3159,23 @@ void WindowTrade_ReceivePetSkillReply(cg::network::CgConnection& connection, con
 }
 
 // 原函数：0x0050E530。
-std::int32_t WindowTrade_ReceiveRemoteResetReply(cg::network::CgConnection& connection)
+void WindowTrade_ReceiveRemoteResetReply(cg::network::CgConnection& connection)
 {
     auto& trade = connection.Owner().UiFrame().native.trade;
     const std::int32_t scene = connection.Owner().WorldScene().gameplayRepliesSuppressed;
     if (scene != 0) {
-        return scene;
+        return;
     }
     const std::int32_t gate = world::ReadRippleGateOnce(connection.Owner());
     if (gate != 0) {
-        return gate;
+        return;
     }
     trade.valueCC4224 = 0;
-    static_cast<void>(detail::WindowTrade_ResetRemoteItems(connection.Owner(), 0));
+    detail::WindowTrade_ResetRemoteItems(connection.Owner(), 0);
     const std::int32_t previous = trade.valueD2E2B0;
     if (previous == 2) {
         trade.valueD2E2B0 = 1;
     }
-    return previous;
 }
 
 // 原函数：0x0050E570。

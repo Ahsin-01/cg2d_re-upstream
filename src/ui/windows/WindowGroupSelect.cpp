@@ -68,7 +68,7 @@ static std::int32_t WindowGroupSelect_HandleScrollButtons(WindowInstance& callba
 static void WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow); // 顺序修正上下界，保留count<7时负上界。
 
 // 原函数：0x004B4DF0。
-static std::int32_t WindowGroupSelect_DragScroll(WindowInstance* callbackWindow, std::int32_t unused); // 非负最大值反求并发布滚动位置。
+static void WindowGroupSelect_DragScroll(WindowInstance* callbackWindow, std::int32_t unused); // 非负最大值反求并发布滚动位置。
 
 // 原函数：0x004B4E20。
 static void WindowGroupSelect_Refresh(WindowInstance* callbackWindow); // 三种标题和七行显隐，不改选择标志。
@@ -249,7 +249,7 @@ static void WindowGroupSelect_Release(WindowInstance& releasedWindow)
 // 原函数：0x004B4B90。
 static std::int32_t WindowGroupSelect_Draw(WindowInstance& callbackWindow, const std::int32_t value)
 {
-    static_cast<void>(WindowGroupSelect_DragScroll(&callbackWindow, value));
+    WindowGroupSelect_DragScroll(&callbackWindow, value);
     WindowGroupSelect_Refresh(&callbackWindow);
     WindowRuntime_DrawCurrent(callbackWindow);
     return 1;
@@ -359,10 +359,10 @@ static void WindowGroupSelect_ClampScroll(WindowInstance* callbackWindow)
 }
 
 // 原函数：0x004B4DF0。
-static std::int32_t WindowGroupSelect_DragScroll(WindowInstance* callbackWindow, const std::int32_t)
+static void WindowGroupSelect_DragScroll(WindowInstance* callbackWindow, const std::int32_t)
 {
     WindowInstance* const currentWindow = callbackWindow;
-    if (!currentWindow) return 0;
+    if (!currentWindow) return;
     auto& business = callbackWindow->ownerSession->UiFrame().native.business;
     const std::int32_t count = business.mailGroupCC1A30.count;
     WindowInstance* const window = currentWindow;
@@ -371,9 +371,7 @@ static std::int32_t WindowGroupSelect_DragScroll(WindowInstance* callbackWindow,
     if (handleVerticalScrollElement) {
         const std::int32_t position = WindowScroll_ReadPosition(handleVerticalScrollElement, maximum < 0 ? 0 : maximum);
         business.mailGroupScrollD67B88 = position;
-        return position;
     }
-    return 0;
 }
 
 // 原函数：0x004B4E20。

@@ -594,7 +594,7 @@ WindowPrototype gWindowPrototypePetList {0, 4, 3, 85, 323, 281, 0x80010101u, 259
 // 窗口函数实现。
 
 // 原函数：0x0048C150。
-std::int32_t WindowPetList_ResetSelection(session::ClientSession& session)
+void WindowPetList_ResetSelection(session::ClientSession& session)
 {
     auto& business = session.UiFrame().native.business;
     business.valueD673D0 = 5;
@@ -610,7 +610,6 @@ std::int32_t WindowPetList_ResetSelection(session::ClientSession& session)
     business.valuesD2EAA0[0] = 0;
     business.valuesD2EAA0[1] = -1;
     business.valuesD2EAA0[2] = -1;
-    return -1;
 }
 
 // 原511AE0三处调用均先逆序读取五状态，最后读取socket。

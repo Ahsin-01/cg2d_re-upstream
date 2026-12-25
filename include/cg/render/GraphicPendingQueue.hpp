@@ -154,7 +154,7 @@ void DrawMatchingGraphicHover_507090(session::ClientSession& session, std::int32
 
 // 原 sub_5208F0@[0x5208F0,0x520907)：原始 F32 位模式严格按
 // R current X -> R current Y -> W previous X -> W previous Y 执行。
-std::uint32_t BackupValues_5208F0(session::ClientSession& session);
+void BackupValues_5208F0(session::ClientSession& session);
 
 // 原 sub_520910@[0x520910,0x520923)：单次累加原浮点常量 0.25f。
 void AdvanceRipplePhase_520910(session::ClientSession& session);
@@ -163,7 +163,7 @@ void AdvanceRipplePhase_520910(session::ClientSession& session);
 void WrapRipplePhase_520930(float* value);
 
 // 原 sub_521870@[0x521870,0x5219B5)：后台只推进原波纹状态，不触碰共享Back/Temp。
-std::int32_t ApplyScreenRipple_521870(session::ClientSession& session, bool submitPixels = true);
+void ApplyScreenRipple_521870(session::ClientSession& session, bool submitPixels = true);
 
 // 原 Renderer::SortTextures@[0x520790,0x5208E8)；只排序cache3，主记录不重排。
 // NSM01：背景重建不追加帧效果保留项，正常帧默认保持原追加顺序。

@@ -107,7 +107,7 @@ static std::int32_t WriteCharacterRecord_51B1B0(
 }
 
 // 原函数：0x00508910。
-std::uint32_t StartCharacterListRequest(network::CgConnection& connection)
+void StartCharacterListRequest(network::CgConnection& connection)
 {
     static_cast<void>(ClearCharacterSlot_51B3B0(connection, 0));
     static_cast<void>(ClearCharacterSlot_51B3B0(connection, 1));
@@ -117,9 +117,7 @@ std::uint32_t StartCharacterListRequest(network::CgConnection& connection)
     request.characterListReplyCode = 0;
     static_cast<void>(connection.SendCharacterListRequest());
     request.status = 1;
-    const std::uint64_t tick = platform::ReadTickCount64();
-    request.startTick = tick;
-    return static_cast<std::uint32_t>(tick);
+    request.startTick = platform::ReadTickCount64();
 }
 
 // 原函数：0x00508950。

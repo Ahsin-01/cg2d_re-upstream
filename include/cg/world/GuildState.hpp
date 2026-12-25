@@ -81,11 +81,11 @@ const wchar_t* GetGuildRankText(session::ClientSession& session, std::int32_t in
 
 // GMR01：原50EF50，200条/+8 W16恰1/S32 count0..200，正文正确保持。
 std::int32_t CountRecordsValue08EqualOne_50EF50(session::ClientSession& session) noexcept;
-// 原 50EEB0：首参为未读 socket，次参为未读 W32；EAX 可为门禁值、计数或满表末地址。
-std::uintptr_t UpdateOrderedRecords_50EEB0(cg::network::CgConnection& networkConnection, std::uint32_t ignored1, const char* text);
+// 原 50EEB0：首参为未读 socket，次参为未读 W32。命中或新增后更新有效记录数。
+void UpdateOrderedRecords_50EEB0(cg::network::CgConnection& networkConnection, std::uint32_t ignored1, const char* text);
 // 原 50EC50：重置并按序解析最多 200 组，重算计数后清理所选角色的失配公会邮件。
-// 返回门禁W32、零或表末key游标；第一参数不读取，yuD派发已接，完整业务/运行未验。
-std::uintptr_t UpdateOrderedRecordBatch_50EC50(cg::network::CgConnection& networkConnection, const char* text);
+// 第一参数不读取，yuD 派发已接，完整业务及运行未验。
+void UpdateOrderedRecordBatch_50EC50(cg::network::CgConnection& networkConnection, const char* text);
 // GML01：原5195C0，200项/+8 W16==1/+C key首匹配，S32计数/返回，无则-1。
 std::int32_t FindActiveOrderedRecordIndex_5195C0(session::ClientSession& session, std::int32_t key) noexcept;
 

@@ -685,7 +685,7 @@ static void WindowSkill_DrawSkillRow(
     }
     const auto skillIndex = std::bit_cast<std::int16_t>(session.WorldScene().playerSkills.pairs[pairIndex].index);
     const auto* const skill = &session.WorldScene().playerSkills.skills[skillIndex];
-    static_cast<void>(render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer)));
+    render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer));
     static_cast<void>(render::DrawText_456780(
         0, 0, static_cast<std::uint8_t>(textLayer), 12, 0, L"", 0, 0));
     const std::int8_t nameColor = enabled != 0 ? 0 : 7;
@@ -888,7 +888,7 @@ static void WindowSkill_HandleTechniqueRow(
             nameColor = 6;
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer)));
+    render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer));
     static_cast<void>(render::DrawText_456780(
         0, 0, static_cast<std::uint8_t>(textLayer), 12, 0, L"", 0, 0));
     const auto& name =
@@ -933,7 +933,7 @@ static void WindowSkill_HandleRecipeRow(
     if (session.WorldScene().playerSkills.skills[skillState.index].recipes8E8[recipe].itemId < 0) {
         return;
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer)));
+    render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer));
     static_cast<void>(render::DrawText_456780(
         0, 0, static_cast<std::uint8_t>(textLayer), 12, 0, L"", 0, 0));
     const auto* const row = &session.WorldScene().playerSkills.skills[skillState.index].recipes8E8[recipe];
@@ -1326,7 +1326,7 @@ static void WindowSkill_DrawPetSkillRow(
     if (record->name[0] == '\0') {
         return;
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer)));
+    render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer));
     static_cast<void>(render::DrawText_456780(
         0, 0, static_cast<std::uint8_t>(textLayer), 12, 0, L"", 0, 0));
     const std::int32_t position = world::GetBattlePetPosition_405B40(
@@ -1365,7 +1365,7 @@ static void WindowSkill_DrawRidingSkillRow(
     if (record->name[0] == '\0') {
         return;
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer)));
+    render::ClearTextQueueTail_456D50(static_cast<std::int8_t>(textLayer));
     static_cast<void>(render::DrawText_456780(
         0, 0, static_cast<std::uint8_t>(textLayer), 12, 0, L"", 0, 0));
     const std::int32_t position = session.WorldScene().battle.currentPosition;

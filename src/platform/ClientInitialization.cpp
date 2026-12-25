@@ -57,7 +57,7 @@ static std::int32_t gLoadingGraphicImageNo = 0;
 static void AdvanceLoadingFadeFrame(session::ClientSession& session)
 {
     render::SortTextures_520790();
-    static_cast<void>(render::UpdatePalette_450BB0());
+    render::UpdatePalette_450BB0();
     ClearKeyFlags_459760(session);
     const double threshold = gFrameThreshold + gLastRenderDt;
     const std::uint64_t tick = ReadTickCount64();
@@ -238,10 +238,10 @@ int InitializeClient_4576B0(session::ClientSession& session)
     static_cast<void>(render::InvalidateGraphicRefs_523350());
     static_cast<void>(resource::InitializeIndependentPalettes_522B30());
     SeedRandom_53B4BF(std::random_device()() ^ static_cast<std::uint32_t>(ReadTickCount64()));
-    static_cast<void>(world::InitializeRotationTable_46FB20(session));
-    static_cast<void>(ResetLegacyMouseState_506870(session));
+    world::InitializeRotationTable_46FB20(session);
+    ResetLegacyMouseState_506870(session);
     static_cast<void>(cg::yobi::InitializeYobiActionList_404A40(session));
-    static_cast<void>(render::InitializeFont_456190(0));
+    render::InitializeFont_456190(0);
     if (InitializeIme_458FD0(session) != 0) {
         ShowWideMessage(L"输入法初始化失败。", kConfirmCaption, kErrorMessageFlags);
         return 0;
@@ -274,7 +274,7 @@ int InitializeClient_4576B0(session::ClientSession& session)
     static_cast<void>(audio::InitializeAudio_5241A0(session));
     static_cast<void>(cg::audio::InitializeMusic_454C30(session, gLegacyWindow));
     login::detail::AppendSystemLog_44B5C0(L"initAlbumStartUp Start");
-    static_cast<void>(world::InitializeAlbum_518C20(session));
+    world::InitializeAlbum_518C20(session);
 
     const double initialFrameTime = static_cast<double>(ReadTickCount64());
     session.WorldScene().pendingSceneType = -1;
@@ -297,8 +297,8 @@ static bool InitializeAdditionalClientSession(session::ClientSession& session)
     }
     ui::InitializeSessionWindowLayout(session);
     world::CenterBattleLayoutToWindow(session);
-    static_cast<void>(world::InitializeRotationTable_46FB20(session));
-    static_cast<void>(ResetLegacyMouseState_506870(session));
+    world::InitializeRotationTable_46FB20(session);
+    ResetLegacyMouseState_506870(session);
     static_cast<void>(cg::yobi::InitializeYobiActionList_404A40(session));
     if (InitializeIme_458FD0(session) != 0) {
         return false;
@@ -306,7 +306,7 @@ static bool InitializeAdditionalClientSession(session::ClientSession& session)
     static_cast<void>(login::detail::RestoreSessionSavedInputContexts(session));
     audio::InitializeSessionSoundRequests(session);
     static_cast<void>(audio::ResetSpatialSoundSources_52CD40(session));
-    static_cast<void>(world::InitializeAlbum_518C20(session));
+    world::InitializeAlbum_518C20(session);
     session.WorldScene().sceneType = 1;
     session.WorldScene().sceneState = 0;
     session.WorldScene().pendingSceneType = -1;

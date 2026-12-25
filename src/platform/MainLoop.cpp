@@ -116,7 +116,7 @@ static void AdvanceSessionFrame(session::ClientSession& session)
     cg::render::gGraphicQueue.count = 0;
     cg::render::gTextQueue.count = 0;
     render::ResetGraphicCache_456D30();
-    static_cast<void>(world::ResetMapDrawCacheCounts_46BD40());
+    world::ResetMapDrawCacheCounts_46BD40();
     if (connection.Active()) {
         const auto disconnect = connection.DisconnectState();
         if (disconnect == 1) {

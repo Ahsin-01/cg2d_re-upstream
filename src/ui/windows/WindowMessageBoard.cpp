@@ -449,7 +449,7 @@ static void WindowMessageBoard_Close(WindowInstance* callbackWindow)
 }
 
 // 原函数：0x004B6970。
-std::int32_t WindowMessageBoard_ReceiveRecords(session::ClientSession& session, const std::int32_t flags, char* const text)
+void WindowMessageBoard_ReceiveRecords(session::ClientSession& session, const std::int32_t flags, char* const text)
 {
     auto& npcLines = session.UiFrame().native.npcDialogLines;
     auto& business = session.UiFrame().native.business;
@@ -511,7 +511,6 @@ std::int32_t WindowMessageBoard_ReceiveRecords(session::ClientSession& session, 
         }
         offset += 0x40C;
     } while (offset < 0x1030);
-    return offset;
 }
 
 } // namespace detail

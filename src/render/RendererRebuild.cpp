@@ -41,7 +41,7 @@ void RebuildRenderer_466B80(session::ClientSession& session)
         cg::render::gGraphicQueue.count = 0;
         cg::render::gTextQueue.count = 0;
         static_cast<void>(ResetGraphicCache_456D30());
-        static_cast<void>(world::ResetMapDrawCacheCounts_46BD40());
+        world::ResetMapDrawCacheCounts_46BD40();
         world::DrawMapScene_46CF60(session, 0);
         static_cast<void>(cg::render::DrawBattleBackgroundScaled(
             200, session.WorldScene().battle.backgroundImage));
@@ -56,7 +56,7 @@ void RebuildRenderer_466B80(session::ClientSession& session)
         static_cast<void>(ResetGraphicCache_456D30());
         platform::gLastRenderDt = static_cast<double>(platform::ReadTickCount64());
     } else if (sceneType == 9) {
-        static_cast<void>(world::CaptureMapTilesForTransition_51D640(session));
+        world::CaptureMapTilesForTransition_51D640(session);
     }
 
     auto* palette = GetRendererPalette(gRenderer);

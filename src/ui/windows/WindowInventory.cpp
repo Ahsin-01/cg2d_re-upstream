@@ -374,7 +374,7 @@ static void WindowItem_DrawDescriptionLines(
     const std::uint32_t color = 0xFFFFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     if (title != nullptr) {
@@ -972,7 +972,7 @@ std::int32_t WindowInventory_HandleItems(WindowInstance& callbackWindow, const E
             }
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(0, 0, 3, 1, 0, L"", 0, 0));
     for (std::int32_t position = 0; position < 20; ++position) {
         const auto& item = callbackWindow.ownerSession->WorldScene().playerItems[position + 8];
@@ -1364,7 +1364,7 @@ std::int32_t WindowInventory_HandleItemSelection(WindowInstance& callbackWindow,
                 223, callbackWindow.ownerSession->UiFrame().hoverFramePaletteIndex, 0);
         }
     }
-    static_cast<void>(render::ClearTextQueueTail_456D50(3));
+    render::ClearTextQueueTail_456D50(3);
     static_cast<void>(render::DrawText_456780(0, 0, 3, 1, 0, L"", 0, 0));
     const std::int8_t mode = std::bit_cast<std::int8_t>(inventory.selectionMode);
     if (mode != 1 && mode != 2) {

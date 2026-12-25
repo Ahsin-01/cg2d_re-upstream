@@ -530,7 +530,7 @@ void UpdateBgmRequest_52C910(session::ClientSession& session)
                     session.Connection().LoginRequests().selectedCharacterIndex;
                 const std::int32_t selectedValue = selected;
                 session.Audio().bgmStage = 1;
-                static_cast<void>(login::detail::CaptureCharacterBgmTarget_520750(session, selectedValue));
+                login::detail::CaptureCharacterBgmTarget_520750(session, selectedValue);
                 static_cast<void>(login::detail::SaveCurrentLoginRecord_520200(session));
             }
         }

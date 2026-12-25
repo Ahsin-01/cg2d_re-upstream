@@ -64,18 +64,18 @@ void __cdecl HandleMapRectangleCrcReply_509090(cg::network::CgConnection& networ
     std::int32_t yEnd, std::int32_t expectedTile,
     std::int32_t expectedObj, std::int32_t expectedHit); // 原 [0x509090,0x5090FC)，地图校验回复回调。
 // 原函数：0x00509100。
-std::int32_t __cdecl HandleMapRectangleDataReply_509100(cg::network::CgConnection& networkConnection, std::int32_t mapId,
+void __cdecl HandleMapRectangleDataReply_509100(cg::network::CgConnection& networkConnection, std::int32_t mapId,
     std::int32_t floor, std::int32_t xStart,
     std::int32_t yStart, std::int32_t xEnd,
     std::int32_t yEnd, const char* payload); // 原 [0x509100,0x5093B6)，连续局部帧地图增量回复。
 // 原函数：0x005093F0。
-std::int32_t __cdecl HandleMapChangeReply_5093F0(cg::network::CgConnection& networkConnection, std::int32_t a2, std::int32_t a3,
+void __cdecl HandleMapChangeReply_5093F0(cg::network::CgConnection& networkConnection, std::int32_t a2, std::int32_t a3,
     std::int32_t a4, std::int32_t a5, std::int32_t a6,
     std::int32_t a7, std::int32_t a8, std::int32_t a9,
     std::int32_t a10, std::int32_t a11, std::int32_t a12,
     std::int32_t a13); // 原 [0x5093F0,0x509548)，地图保存及场景状态发布。
 // 原函数：0x00509550。
-std::int32_t __cdecl HandleMapNameReply_509550(cg::network::CgConnection& networkConnection, char* payload); // PTR01：原完整回复，地图名整词/状态/尾字节及解析持值顺序保持。
+void __cdecl HandleMapNameReply_509550(cg::network::CgConnection& networkConnection, char* payload); // PTR01：原完整回复，地图名整词/状态/尾字节及解析持值顺序保持。
 // 原 46C760：按地图模式和重建标志提交同一窗口。
 void DrawCurrentAutoMap_46C760(session::ClientSession& session, std::int32_t x, std::int32_t y,
     bool submitPixels = true); // 后台仍更新缓存，仅前台提交像素。
@@ -105,7 +105,7 @@ void Sub_50D080(cg::network::CgConnection& networkConnection, std::int32_t first
 // 原函数：0x0046E480。
 void DrawPendingMapEffects_46E480(session::ClientSession& session, bool submitPixels = true); // 原46E480；后台也消费非零标志并清W16。
 // 原函数：0x0046BD40。
-std::int32_t ResetMapDrawCacheCounts_46BD40();                 // 原 [0x46BD40,0x46BD57)，依次清四个独立 W32 槽并返回 0。
+void ResetMapDrawCacheCounts_46BD40();                 // 原 [0x46BD40,0x46BD57)，依次清四个独立 W32 槽。
 // 原 46FB80：先X差再Y差，返回Y平方+X平方的F64值。
 double GetSquaredWorldDistance_46FB80(float x, float y, float targetX, float targetY);
 
@@ -120,10 +120,10 @@ extern std::uint32_t gMapAttachmentDrawCount_9A7F78; // 原全局：0x009A7F78�
 void CacheMapGraphicByResourceType_46BE50(
     std::int32_t imageNo, std::uint32_t worldXBits, std::uint32_t worldYBits,
     std::int16_t x, std::int16_t y, const render::GraphicDescriptor16* descriptor);
-// 原 46C2F0：排序→合并，caller 不消费混合 EAX；46C1C0 返回末次合并计数。
+// 原 46C2F0：排序→合并，caller 不消费混合 EAX。
 void SortAndMergeMapDrawCache_46C2F0();
 // 原函数：0x0046C1C0。
-std::int32_t QueueMergedMapDrawCache_46C1C0();
+void QueueMergedMapDrawCache_46C1C0();
 
 // 原函数：0x00468570。
 std::int32_t __cdecl EnsureMapCacheFile_468570(
@@ -144,7 +144,7 @@ std::int32_t __cdecl WriteMapCacheRectangle_4688A0(session::ClientSession& sessi
 // 原函数：0x00469870。
 std::int32_t FindMissingMapRectanglesAhead_469870(session::ClientSession& session, std::int32_t direction); // 原 [0x469870,0x469C87)，四向探测依赖。
 // 原函数：0x0046AF30。
-std::uint32_t RequestMissingMapRectanglesAhead_46AF30(session::ClientSession& session); // 原 [0x46AF30,0x46AFDE)，探测后发送 UUN 和发布状态。
+void RequestMissingMapRectanglesAhead_46AF30(session::ClientSession& session); // 原 [0x46AF30,0x46AFDE)，探测后发送 UUN 和发布状态。
 // 原函数：0x00468C40。
 std::int32_t __cdecl ReadMapCacheRectangle_468C40(session::ClientSession& session,
     std::int32_t mapId, std::int32_t floor,
@@ -178,7 +178,7 @@ void __cdecl ResetCutMapData_46DC60(session::ClientSession& session); // 原 [0x
 // 原函数：0x0046DC90。
 void __cdecl LoadAutoMapColorData_46DC90(session::ClientSession& session, std::int32_t selected); // 原 [0x46DC90,0x46DD35)，.aut 加载器。
 // 原函数：0x0046A9E0。
-std::int32_t __cdecl ResetPendingPathEvent_46A9E0(session::ClientSession& session);         // 原 [0x46A9E0,0x46A9F4)，清三槽、返回 0。
+void __cdecl ResetPendingPathEvent_46A9E0(session::ClientSession& session);         // 原 [0x46A9E0,0x46A9F4)，清三槽。
 // 原函数：0x0046AA00。
 std::int32_t __cdecl DetectPendingPathEvents_46AA00(session::ClientSession& session);         // PDH01：路径方向/两整数差与 F32 桥，保 S32 早退 Y 和 pending 发布。
 // 原函数：0x0046BC90。
@@ -198,7 +198,7 @@ std::uint16_t __cdecl UpdatePlayerMapWindow_468200(session::ClientSession& sessi
 // 原函数：0x0046CEC0。
 std::int32_t __cdecl GetPlayerMapCoordinateSum_46CEC0(session::ClientSession& session);         // 原 [0x46CEC0,0x46CED6)，先读 Y 再对 X 加。
 // 原函数：0x0046CEE0。
-std::int32_t __cdecl StorePlayerMapCoordinateSum_46CEE0(session::ClientSession& session);         // 原 [0x46CEE0,0x46CEFB)，并写 AF10C0。
+void __cdecl StorePlayerMapCoordinateSum_46CEE0(session::ClientSession& session);         // 原 [0x46CEE0,0x46CEFB)，坐标和写入 AF10C0。
 // 原函数：0x00468330。
 std::uint32_t __cdecl SetPlayerMapPosition_468330(
     session::ClientSession& session,
@@ -208,7 +208,7 @@ std::int16_t* __cdecl ClipMapRectangleToBounds_468290(session::ClientSession& se
     std::int16_t* xStart, std::int16_t* yStart,
     std::int16_t* xEnd, std::int16_t* yEnd); // 原 [0x468290,0x4682D7)，原地裁剪并返回末指针。
 // 原函数：0x00468C00。
-std::int32_t __cdecl SetMapCellHitValue_468C00(session::ClientSession& session,
+void __cdecl SetMapCellHitValue_468C00(session::ClientSession& session,
     std::int32_t x, std::int32_t y, std::uint16_t value); // 原 [0x468C00,0x468C32)，写 hit WORD。
 // 原函数：0x0046AE60。
 std::int32_t __cdecl IsDirectionalMapTransitionCell_46AE60(session::ClientSession& session, std::int32_t x, std::int32_t y); // MHT01：原边界/索引序与命中低 BYTE，返 S32 0/1。
@@ -245,7 +245,7 @@ std::int32_t __cdecl BuildMapWalkability_46D9C0(session::ClientSession& session,
 // 原函数：0x0046AD00。
 std::int32_t __cdecl IsMapTransitionCellActive_46AD00(session::ClientSession& session, std::int32_t x, std::int32_t y); // MHT01：time 后跨度/低 BYTE，保 W16 分类发布和原短路序。
 // 原函数：0x00468F30。
-std::int32_t __cdecl ResetMapProjectionState_468F30(session::ClientSession& session);         // 原 [0x468F30,0x468F6F)，按序清十二槽、返回 0。
+void __cdecl ResetMapProjectionState_468F30(session::ClientSession& session);         // 原 [0x468F30,0x468F6F)，按序清十二槽。
 // 原函数：0x00468F70。
 std::int64_t __cdecl InitializeMapProjectionOrigin_468F70(session::ClientSession& session);         // 原 [0x468F70,0x468FE4)，F32 投影、向零截断后写六槽。
 // 原函数：0x0046CF20。
@@ -280,7 +280,7 @@ void* __cdecl RequestDetectedMapTransition_46ADA0(session::ClientSession& sessio
 // 原函数：0x0046AC90。
 network::SendResult __cdecl RequestPlayerCoordinateSynchronization_46AC90(session::ClientSession& session); // 原 [0x46AC90,0x46AD00)，type 2 的真实后继。
 // 原函数：0x0046AEA0。
-std::int32_t __cdecl RequestDirectionalMapTransition_46AEA0(session::ClientSession& session); // 原 [0x46AEA0,0x46AF24)，type 3 的真实后继。
+void __cdecl RequestDirectionalMapTransition_46AEA0(session::ClientSession& session); // 原 [0x46AEA0,0x46AF24)，type 3 的真实后继。
 // 原函数：0x0046AB60。
 std::int32_t __cdecl DispatchPendingPathEvent_46AB60(session::ClientSession& session); // 原 [0x46AB60,0x46ABCD)，pending 倒计时与分发。
 // render 只借用所属会话的活动链及已证数值字段，不截断原生next。
@@ -291,7 +291,7 @@ MapEffectRecord* AcquireMapEffectRecord_46E340(session::ClientSession& session);
 // 原函数：0x0046E390。
 MapEffectRecord* ReleaseMapEffectRecord_46E390(session::ClientSession& session, MapEffectRecord* record); // 原 0x46E390；摘活动链后退回空闲头。
 // 原函数：0x0046E3E0。
-std::uintptr_t __cdecl OffsetMapEffectForPlayerDirection_46E3E0(session::ClientSession& session, std::int32_t* x, std::int32_t* y); // 原 0x46E3E0；混合 EAX 位型。
+void __cdecl OffsetMapEffectForPlayerDirection_46E3E0(session::ClientSession& session, std::int32_t* x, std::int32_t* y); // 原 0x46E3E0；按玩家方向原地偏移坐标。
 // 原函数：0x0046E4E0。
 void UpdateMapStreakParticles_46E4E0(session::ClientSession& session); // 原 0x46E4E0；EAX 不具统一返回合同。
 // 原函数：0x0046E6C0。
@@ -299,7 +299,7 @@ void UpdateMapClusterParticles_46E6C0(session::ClientSession& session); // 原 0
 // 原函数：0x0046E940。
 std::int32_t __cdecl AdvanceMapClusterParticlesCycles_46E940(session::ClientSession& session, std::int32_t cycles); // 原 0x46E940；多轮 kind 2 更新。
 // 原函数：0x0046EBB0。
-std::int32_t __cdecl AdvanceMapStreakParticlesCycles_46EBB0(session::ClientSession& session, std::int32_t cycles); // 原 0x46EBB0；多轮 kind 1 更新。
+void __cdecl AdvanceMapStreakParticlesCycles_46EBB0(session::ClientSession& session, std::int32_t cycles); // 原 0x46EBB0；多轮 kind 1 更新。
 // 原函数：0x0046E4C0。
 void __cdecl AdvanceMapParticleCycles_46E4C0(session::ClientSession& session, std::int32_t cycles); // 原 0x46E4C0；依次推进两种粒子效果。
 // 原函数：0x0046ED50。
@@ -325,7 +325,7 @@ std::int32_t __cdecl ApplyMapCameraDeltaToEffectOffset_46F000(session::ClientSes
 // 原函数：0x00469C90。
 void UpdateWorldMapInputAndMovement_469C90(session::ClientSession& session); // 完整移动输入、目标交互与普通/跟随分流。
 // 原函数：0x0046F680。
-std::uint8_t UpdateMapMouseTargetAndButtons_46F680(session::ClientSession& session); // 完整鼠标目标格投影/绘制与四种事件生产。
+void UpdateMapMouseTargetAndButtons_46F680(session::ClientSession& session); // 完整鼠标目标格投影/绘制与四种事件生产。
 // 原函数：0x0046A990。
 void RebuildPartyFollowOrder_46A990(session::ClientSession& session); // 从同一宠物五槽生成9FB938顺序表，gate为0不清表。
 // 原函数：0x0046A5A0。

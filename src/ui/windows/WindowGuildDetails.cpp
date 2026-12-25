@@ -92,7 +92,7 @@ namespace detail {
 // 回调与内部函数前置声明。
 
 // 原函数：0x004AF960。
-static std::uint32_t WindowGuildDetails_RefreshDraft(session::ClientSession& session); // 窗口48管理权限下复制草稿，返回末文本含NUL长度。
+static void WindowGuildDetails_RefreshDraft(session::ClientSession& session); // 窗口48在拥有管理权限时复制草稿。
 
 // 原函数：0x004AFE20。
 static std::int32_t WindowGuildDetails_HasChangedRank(session::ClientSession& session, std::int32_t index); // 公会草稿差异；原职级含80H时忽略纯flags变化。
@@ -282,7 +282,7 @@ static std::int32_t WindowGuildDetails_Update(WindowInstance& callbackWindow, co
     if (value == -1) {
         callbackWindow.ownerSession->UiFrame().native.business.guildPageD67B78 = 0;
         callbackWindow.ownerSession->UiFrame().native.business.guildEditing57F03C = -1;
-        static_cast<void>(WindowGuildDetails_RefreshDraft(*callbackWindow.ownerSession));
+        WindowGuildDetails_RefreshDraft(*callbackWindow.ownerSession);
         WindowGuildDetails_RefreshReadOnly(&callbackWindow);
         callbackWindow.ownerSession->UiFrame().native.business.guildDraftCF4018.name604 = cg::world::GetGuildName(*callbackWindow.ownerSession);
         callbackWindow.ownerSession->UiFrame().native.business.guildDraftCF4018.secondText634 = cg::world::GetGuildSecondText(*callbackWindow.ownerSession);
@@ -798,10 +798,10 @@ static std::int32_t WindowGuildDetails_ButtonClose(WindowInstance& callbackWindo
 }
 
 // 原函数：0x004AF960。
-static std::uint32_t WindowGuildDetails_RefreshDraft(session::ClientSession& session)
+static void WindowGuildDetails_RefreshDraft(session::ClientSession& session)
 {
     if (WindowGuildDetails_ReadRankPermissions(session) == 0) {
-        return 0;
+        return;
     }
     for (std::int32_t index = 0; index < 32; ++index) {
         const std::int32_t flags = cg::world::ReadGuildRankFlags1051514(session, index);
@@ -811,9 +811,8 @@ static std::uint32_t WindowGuildDetails_RefreshDraft(session::ClientSession& ses
     }
     session.UiFrame().native.business.guildDraftCF4018.name604 = cg::world::GetGuildName(session);
     const wchar_t* const text = cg::world::GetGuildSecondText(session);
-    const auto length = static_cast<std::uint32_t>(cg::text::ToGbk(text).size() + 1);
+    static_cast<void>(cg::text::ToGbk(text));
     session.UiFrame().native.business.guildDraftCF4018.secondText634 = text;
-    return length;
 }
 
 // 原函数：0x004AFE20。

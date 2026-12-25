@@ -49,7 +49,7 @@ std::int32_t CharacterNameExists_51B140(network::CgConnection& connection, const
 }
 
 // 原函数：0x00508AF0。
-std::uint32_t StartLoginRequest(network::CgConnection& connection)
+void StartLoginRequest(network::CgConnection& connection)
 {
     auto& request = connection.LoginRequests();
     const std::int16_t selected = request.selectedCharacterIndex;
@@ -66,9 +66,7 @@ std::uint32_t StartLoginRequest(network::CgConnection& connection)
     m_log_iw(L"CHAR LOGIN QUEUE RESULT=%d POLLING=%u\n", static_cast<std::int32_t>(queued),
         static_cast<unsigned int>(connection.IoEnabled()));
     request.status = 1;
-    const std::uint64_t tick = platform::ReadTickCount64();
-    request.startTick = tick;
-    return static_cast<std::uint32_t>(tick);
+    request.startTick = platform::ReadTickCount64();
 }
 
 // 原函数：0x00508B50。
@@ -135,16 +133,14 @@ void HandleLoginResponse_508BC0(cg::network::CgConnection& networkConnection,
 namespace cg::login::detail {
 
 // 原 sub_508C40@[0x508C40,0x508C81)：登出请求启动。
-std::uint32_t BeginLogoutRequest_508C40(cg::network::CgConnection& connection)
+void BeginLogoutRequest_508C40(cg::network::CgConnection& connection)
 {
     auto& request = connection.LoginRequests();
     const auto networkSession = connection.CaptureSession();
     request.logoutReplyCode = 0;
     static_cast<void>(connection.SendLogoutRequest());
     request.status = 1;
-    const std::uint64_t tick = platform::ReadTickCount64();
-    request.startTick = tick;
-    return static_cast<std::uint32_t>(tick);
+    request.startTick = platform::ReadTickCount64();
 }
 
 // 原 sub_508C90@[0x508C90,0x508CF0)：登出回复及超时轮询。

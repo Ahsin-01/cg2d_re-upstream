@@ -383,7 +383,7 @@ static void WindowPetSkills_DrawDraggedSkillTooltip(session::ClientSession& sess
     const std::uint32_t color = 0x80FFFFFFu;
     descriptor.color = color;
     descriptor.mixFlags = cg::render::GraphicMixFlag_OriginalPalette;
-    static_cast<void>(render::ClearTextQueueTail_456D50(5));
+    render::ClearTextQueueTail_456D50(5);
     static_cast<void>(render::DrawText_456780(0, 0, 5, 12, 0, L"", 0, 0));
     const auto namePet = std::bit_cast<std::int16_t>(
         session.WorldScene().petPairs[business.selectedPetCC3E5C].index);
@@ -417,7 +417,7 @@ static std::int32_t WindowPetSkills_Update(WindowInstance& callbackWindow, const
     if (!currentWindow) return 0;
     if (value == -1) {
         gPetTechniqueScroll = 0;
-        static_cast<void>(WindowPetDetail_SavePetSequences(*callbackWindow.ownerSession));
+        WindowPetDetail_SavePetSequences(*callbackWindow.ownerSession);
         WindowPetDetail_InitializeDraft(&callbackWindow);
         static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 56, 320));
         return 1;
@@ -429,7 +429,7 @@ static std::int32_t WindowPetSkills_Update(WindowInstance& callbackWindow, const
     }
     business.previousPetCC4888 = business.selectedPetCC3E5C;
     if (WindowPetDetail_HasPetSequenceChanges(*callbackWindow.ownerSession) != 0 || WindowPetDetail_ReadDraftFlag(*callbackWindow.ownerSession) != 0) {
-        static_cast<void>(WindowPetDetail_SavePetSequences(*callbackWindow.ownerSession));
+        WindowPetDetail_SavePetSequences(*callbackWindow.ownerSession);
         WindowPetDetail_InitializeDraft(&callbackWindow);
         WindowPetDetail_ResetDraftFlag(*callbackWindow.ownerSession);
         WindowInstance* const window = currentWindow;
