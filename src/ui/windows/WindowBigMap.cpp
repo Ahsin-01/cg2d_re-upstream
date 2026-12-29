@@ -355,7 +355,7 @@ static WindowElementPrototype gBigMapElements[]{
     {WindowElementType_Text, 115, 52, 0, 0, 1, {.text = &gBigMapListText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element76)}, // TextListToggle
     {WindowElementType_Text, 102, 85, 222, 16, 0, {.text = &gBigMapListEmptyText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element77)}, // TextListEmpty
     {WindowElementType_Text, 154, 297, 170, 16, 0, {.text = &gBigMapListRowText}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element78)}, // TextListPage
-    {WindowElementType_Graphic, 10, 10, 184, 38, 1, {.graphic = &gBigMapMapNameGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element79)}, // MapNameImage
+    {WindowElementType_Graphic, 10, 10, 230, 38, 1, {.graphic = &gBigMapMapNameGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element79)}, // MapNameImage
     {WindowElementType_Graphic, 44, 101, 14, 14, 0, {.graphic = &gBigMapPlayerGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element80)}, // PlayerLegendImage
     {WindowElementType_Graphic, 44, 121, 14, 14, 0, {.graphic = &gBigMapTargetGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element81)}, // TargetLegendImage
     {WindowElementType_Graphic, 46, 162, 12, 11, 0, {.graphic = &gBigMapCheckedGraphic}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowBigMapElementId::Element82)}, // 分类0选中标记
@@ -1224,7 +1224,11 @@ struct BigMapWindowState final {
                 const auto& data = *element.data.text;
                 auto textClip = clip;
                 int textX = window.x + element.x;
-                if (elementId == NativeElementKey(TextMapName)) textClip.right = static_cast<short>(window.x + 188);
+                if (elementId == NativeElementKey(TextMapName)) {
+                    // 地图名长度不固定：裁剪右边界按实测文字宽度自适应，避免长名字被固定宽度截断。
+                    const int nameRight = textX + render::TextMeasure(data.text, data.style.font) + 2;
+                    textClip.right = static_cast<short>(std::min<int>(clip.right, nameRight));
+                }
                 if ((elementId >= NativeElementKey(ListNameFirst) && elementId < NativeElementKey(TextListToggle)) || elementId == NativeElementKey(TextListEmpty) || elementId == NativeElementKey(TextListPage)) {
                     textClip.left = static_cast<short>(std::max<int>(clip.left, textX));
                     textClip.right = static_cast<short>(std::min<int>(clip.right, textX + element.width));
