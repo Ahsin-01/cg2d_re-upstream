@@ -2,6 +2,7 @@
 #include "cg/session/ClientSession.hpp"
 #include "map_actor.hpp"
 #include "base.hpp"
+#include "battle_base.hpp"
 #include "../resource/AnimationRuntimeState.hpp"
 #include "cg/resource/AnimationRuntime.hpp"
 #include "cg/resource/GraphicInfo.hpp"
@@ -217,6 +218,100 @@ std::int32_t GetScaledYobiGraphicOriginOffset_518300(
     return 0;
 }
 
+namespace {
+
+constexpr std::int32_t kFallbackHumanImageNo = 100900;
+constexpr std::int32_t kFallbackPetImageNo = 100902;
+
+enum class ActorFallbackKind { None, Human, Pet };
+
+// 仅对地图/战斗中的角色与宠物主体启用缺图兜底，避免把装备、特效、地面物品等附件也替换成角色造型。
+ActorFallbackKind ClassifyActorFallback(const YobiAction* const action) noexcept
+{
+    if (action == nullptr) {
+        return ActorFallbackKind::None;
+    }
+    if (action->payloadKind == YobiPayloadKind::BattleActor) {
+        const auto* const payload = action->payload.battleActor;
+        if (payload == nullptr) {
+            return ActorFallbackKind::None;
+        }
+        if ((payload->flagsFDC & BattleActorFlag_Pet) != 0) {
+            return ActorFallbackKind::Pet;
+        }
+        if ((payload->flagsFDC & BattleActorFlag_Player) != 0) {
+            return ActorFallbackKind::Human;
+        }
+        return ActorFallbackKind::None;
+    }
+    if (action->payloadKind == YobiPayloadKind::BattleRideCarrier) {
+        return ActorFallbackKind::Pet;
+    }
+    if (action->payloadKind == YobiPayloadKind::MapActor) {
+        const std::uint32_t flags = action->flags;
+        if ((flags & (YobiActionFlag_GroundItem | YobiActionFlag_GroundGold)) != 0) {
+            return ActorFallbackKind::None;
+        }
+        if ((flags & YobiActionMask_PetOrRiderOrFollowPetOverlay) != 0) {
+            return ActorFallbackKind::Pet;
+        }
+        if ((flags & (YobiActionFlag_LocalPlayer | YobiActionFlag_NamedCharacterWithTitle)) != 0) {
+            return ActorFallbackKind::Human;
+        }
+        return ActorFallbackKind::None;
+    }
+    // 地图骑宠附件使用无载荷动作，仅带 PetOrRider 标志。
+    if (action->payloadKind == YobiPayloadKind::None
+        && (action->flags & YobiActionFlag_PetOrRider) != 0) {
+        return ActorFallbackKind::Pet;
+    }
+    return ActorFallbackKind::None;
+}
+
+bool YobiImageExists(const std::int32_t imageNo, const bool battleRange)
+{
+    if (imageNo <= 999) {
+        return false;
+    }
+    if (imageNo < 100000 || (battleRange && imageNo >= 200000)) {
+        std::int32_t graphicIndex = 0;
+        resource::GetGraphicMapNoIndex(imageNo, &graphicIndex);
+        if (graphicIndex <= 0 || graphicIndex >= resource::gMaxGraphicCount) {
+            return false;
+        }
+        std::int16_t width = 0;
+        std::int16_t height = 0;
+        return resource::GetGraphicWH(static_cast<std::uint32_t>(graphicIndex), &width, &height) != 0
+            && width > 0 && height > 0;
+    }
+    const std::int32_t animeIndex =
+        resource::animation::GetIndex_45B400(static_cast<std::uint32_t>(imageNo - 100000));
+    if (animeIndex < 0) {
+        return false;
+    }
+    if (resource::animation::AnimeLoadAction_45B760(animeIndex) == 0) {
+        return false;
+    }
+    return resource::animation::gAnimateRecords9A4A58[animeIndex].count != 0;
+}
+
+std::int32_t ResolveActorImageNo(
+    const YobiAction* const action, const std::int32_t imageNo, const bool battleRange)
+{
+    const ActorFallbackKind kind = ClassifyActorFallback(action);
+    if (kind == ActorFallbackKind::None || YobiImageExists(imageNo, battleRange)) {
+        return imageNo;
+    }
+    const std::int32_t fallback = kind == ActorFallbackKind::Human
+        ? kFallbackHumanImageNo : kFallbackPetImageNo;
+    if (fallback == imageNo || !YobiImageExists(fallback, true)) {
+        return imageNo;
+    }
+    return fallback;
+}
+
+} // namespace
+
 // 原函数：0x00517DA0。
 std::int32_t PlayFrame_517DA0(
     YobiAction* const action, const std::int32_t stopAtEnd, const YobiAction* const syncSource)
@@ -226,11 +321,12 @@ std::int32_t PlayFrame_517DA0(
     }
     const std::int32_t characterAction = action->characterAction;
     action->playRevert = stopAtEnd;
+    const std::int32_t resolvedImageNo = ResolveActorImageNo(action, action->imageNo, false);
     std::int32_t imageNo;
     if (action->lastCharacterAction != characterAction
         || action->direction != action->lastDirection
-        || (imageNo = action->imageNo) != action->lastImageNo) {
-        imageNo = action->imageNo;
+        || (imageNo = resolvedImageNo) != action->lastImageNo) {
+        imageNo = resolvedImageNo;
         action->lastCharacterAction = characterAction;
         const std::int32_t direction = action->direction;
         action->lastImageNo = imageNo;
@@ -362,11 +458,12 @@ std::int32_t AdvanceYobiAnimationFrame_517880(
     }
     const std::int32_t characterAction = action->characterAction;
     action->playRevert = stopAtEnd;
+    const std::int32_t resolvedImageNo = detail::ResolveActorImageNo(action, action->imageNo, true);
     std::int32_t imageNo;
     if (action->lastCharacterAction != characterAction
         || action->direction != action->lastDirection
-        || (imageNo = action->imageNo) != action->lastImageNo) {
-        imageNo = action->imageNo;
+        || (imageNo = resolvedImageNo) != action->lastImageNo) {
+        imageNo = resolvedImageNo;
         action->lastCharacterAction = characterAction;
         const std::int32_t direction = action->direction;
         action->lastImageNo = imageNo;
