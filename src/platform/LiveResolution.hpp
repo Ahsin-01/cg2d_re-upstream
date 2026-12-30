@@ -2,6 +2,7 @@
 
 #include "SessionWindow.hpp"
 #include "WindowProcedureState.hpp"
+#include "cg/audio/LegacyAudio.hpp"
 #include "cg/platform/WindowResolution.hpp"
 #include "cg/platform/LegacyWindow.hpp"
 #include "cg/platform/Startup.hpp"
@@ -18,6 +19,7 @@
 #include "../resource/BinReload.hpp"
 #include "../ui/WindowRuntimeState.hpp"
 #include "../ui/WindowExtension.hpp"
+#include "../world/ChatHistory.hpp"
 #include "../world/WorldMapState.hpp"
 
 #include <array>
@@ -101,11 +103,19 @@ class LiveResolution final {
         resizing_ = false;
     }
 
-    void Reject(const wchar_t* message)
+    void Reject(session::ClientHost& host, const wchar_t* message)
     {
         CancelResolutionChange(*target_);
         Reset();
-        ShowWideMessage(message, L"绘图设定", MB_OK | MB_ICONWARNING);
+        // 切换失败不再弹窗打断，直接在当前会话聊天栏以系统提示告知并播放提示音。
+        auto* const owner = host.CurrentSession();
+        if (owner == nullptr) return;
+        std::wstring text = L"你的显示器可能不支持，";
+        text += message;
+        world::AppendChatMessage_44B050(*owner, text, 4, 3);
+        if (gChatNotificationSoundEnabled_554644 != 0) {
+            static_cast<void>(audio::PlaySe_52C450(*owner, 74, 320));
+        }
     }
 
     static void ApplyDimensions(const WindowResolution& choice) noexcept
@@ -227,7 +237,7 @@ public:
                 const auto status = bins_->Advance();
                 if (status == resource::BinReload::Result::Pending) return;
                 if (status == resource::BinReload::Result::Failed) {
-                    Reject(L"无法加载目标档位的资源，已保留原分辨率。");
+                    Reject(host, L"无法加载目标档位的资源，已保留原分辨率。");
                     return;
                 }
             }
@@ -236,7 +246,7 @@ public:
                 if (entry.initialized && entry.session.WorldScene().frameBackgroundMode == 2) return;
             }
             if (bins_ && !bins_->PrepareBindings(host)) {
-                Reject(L"当前动画无法切换到目标资源，已保留原分辨率。");
+                Reject(host, L"当前动画无法切换到目标资源，已保留原分辨率。");
                 return;
             }
             if (canvas_) {
@@ -244,11 +254,11 @@ public:
                 for (auto& entry : host.Sessions()) if (entry.initialized) Capture(entry.session);
             }
         } catch (const std::exception&) {
-            Reject(L"无法准备画面资源，已保留原分辨率。");
+            Reject(host, L"无法准备画面资源，已保留原分辨率。");
             return;
         }
         if (!GetWindowRect(window, &original_)) {
-            Reject(L"无法取得当前窗口位置。");
+            Reject(host, L"无法取得当前窗口位置。");
             return;
         }
         // WM_SIZE 同步校正须看到目标尺寸。在新帧成功前菜单仍指向已确认档位。
@@ -256,7 +266,7 @@ public:
         if (!ResizeSessionGameArea(window, original_) || IsIconic(window) || gRendererLost
             || !render::ResizeRendererFrameResources(requested.width, requested.height)) {
             if (!RestoreWindow(window)) gRendererLost = 1;
-            Reject(L"画面切换失败，正在恢复原分辨率。");
+            Reject(host, L"画面切换失败，正在恢复原分辨率。");
             return;
         }
         FlushQueues();
@@ -298,7 +308,7 @@ public:
         }
         if (canvas_) LayoutSessions(*target_, true);
         if (!gRendererLost) render::RepaintSessionWindow();
-        Reject(gRendererLost ? L"画面切换失败，正在恢复显示设备。" : L"画面切换失败，已恢复原分辨率。");
+        Reject(host, gRendererLost ? L"画面切换失败，正在恢复显示设备。" : L"画面切换失败，已恢复原分辨率。");
     }
 };
 
