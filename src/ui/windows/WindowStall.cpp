@@ -1630,16 +1630,17 @@ static std::int32_t WindowStall_HandleItemRow(WindowInstance& callbackWindow, co
         }
     }
     std::wstring buffer;
+    const auto nameLines = render::SplitColoredText(item->name, 8, 10 * render::GetFontMetrics(8).sWidth);
     for (std::int32_t line = 0; line < 2; ++line) {
-        std::wstring nameLine;
-        static_cast<void>(input::ExtractTextLine(nameLine, item->name, line, 10));
+        const std::wstring_view nameLine = line < static_cast<std::int32_t>(nameLines.size())
+            ? std::wstring_view(nameLines[line]) : std::wstring_view{};
         WindowInstance* const window = currentWindow;
         auto* const elementPtr = window->FindElementById(elementId);
         if (elementPtr) {
             const WindowElement& element = (*elementPtr);
             const auto y = static_cast<std::int16_t>(window->y + element.y + 5 + line * 14);
             const auto x = static_cast<std::int16_t>(window->x + element.x + 52);
-            static_cast<void>(render::DrawText_456780(x, y, 3, 8, 0, nameLine, 0, 0));
+            render::DrawColoredText(x, y, 3, 8, 0, nameLine, 0, 0);
         }
     }
     std::int32_t consumed = 0;
@@ -2067,15 +2068,17 @@ static std::int32_t WindowStall_HandlePurchaseConfirmation(WindowInstance& callb
             static_cast<void>(render::DrawGraphic3_520970(
                 x + 136, y + 9, 227, 243000, 0, 1, 0, &descriptor));
         }
-        std::wstring nameLine;
-        static_cast<void>(input::ExtractTextLine(nameLine, item->name, 0, 10));
-        static_cast<void>(render::DrawText_456780(
-            static_cast<std::int16_t>(x + 74), static_cast<std::int16_t>(y + 58),
-            4, 8, 0, nameLine, 0, 0));
-        static_cast<void>(input::ExtractTextLine(nameLine, item->name, 1, 10));
-        static_cast<void>(render::DrawText_456780(
-            static_cast<std::int16_t>(x + 74), static_cast<std::int16_t>(y + 72),
-            4, 8, 0, nameLine, 0, 0));
+        const auto nameLines = render::SplitColoredText(item->name, 8, 10 * render::GetFontMetrics(8).sWidth);
+        if (!nameLines.empty()) {
+            render::DrawColoredText(
+                static_cast<std::int16_t>(x + 74), static_cast<std::int16_t>(y + 58),
+                4, 8, 0, nameLines[0], 0, 0);
+        }
+        if (nameLines.size() > 1) {
+            render::DrawColoredText(
+                static_cast<std::int16_t>(x + 74), static_cast<std::int16_t>(y + 72),
+                4, 8, 0, nameLines[1], 0, 0);
+        }
         static_cast<void>(cg::render::DrawGraphic(x + 46, y + 82, 227, item->imageNo, 0, &descriptor));
         cg::text::FormatTo(buffer, L"{}", callbackWindow.ownerSession->UiFrame().native.stall.browse->itemValuesD13E74[callbackWindow.ownerSession->UiFrame().native.stall.itemSelection - 20]);
         WindowNumber_Draw(x + 127, y + 93, buffer, 3, 0, 1, 227);

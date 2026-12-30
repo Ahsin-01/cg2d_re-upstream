@@ -253,6 +253,74 @@ std::int32_t MeasureColoredText(const std::wstring_view text, const std::int8_t 
     return width;
 }
 
+std::vector<std::wstring> SplitColoredText(
+    const std::wstring_view text, const std::int8_t fontType, const std::int32_t maxWidth)
+{
+    std::vector<std::wstring> lines(1);
+    if (text.empty()) { return lines; }
+    std::int32_t lineWidth = 0;
+    bool lineHasText = false;
+    bool colorFromCode = false;
+    wchar_t activeColorCode = 0;
+    std::wstring pendingCodes;
+    const auto startLine = [&] {
+        lines.emplace_back();
+        lineWidth = 0;
+        lineHasText = false;
+        pendingCodes.clear();
+        if (colorFromCode) {
+            lines.back().push_back(L'$');
+            lines.back().push_back(activeColorCode);
+        }
+    };
+    for (std::size_t offset = 0; offset < text.size();) {
+        if (text[offset] == L'\r' || text[offset] == L'\n') {
+            if (text[offset] == L'\r' && offset + 1 < text.size() && text[offset + 1] == L'\n') {
+                offset += 2;
+            } else {
+                ++offset;
+            }
+            startLine();
+            continue;
+        }
+        if (text[offset] == L'$' && offset + 1 < text.size()) {
+            const wchar_t code = text[offset + 1];
+            if (code != L'$' && cg::text::InlineColorIndex(code) >= 0) {
+                activeColorCode = code;
+                colorFromCode = true;
+                pendingCodes.push_back(L'$');
+                pendingCodes.push_back(code);
+                offset += 2;
+                continue;
+            }
+        }
+        std::wstring chunk;
+        std::int32_t width = 0;
+        if (text[offset] == L'$' && offset + 1 < text.size() && text[offset + 1] == L'$') {
+            chunk = L"$$";
+            width = TextMeasure(L"$", fontType);
+            offset += 2;
+        } else {
+            const std::size_t next = cg::text::Next(text, offset);
+            const std::wstring_view character = text.substr(offset, next - offset);
+            chunk.assign(character);
+            width = TextMeasure(character, fontType);
+            offset = next;
+        }
+        if (maxWidth > 0 && lineHasText && lineWidth + width > maxWidth) {
+            startLine();
+        }
+        if (!pendingCodes.empty()) {
+            lines.back() += pendingCodes;
+            pendingCodes.clear();
+        }
+        lines.back() += chunk;
+        lineWidth += width;
+        lineHasText = true;
+    }
+    return lines;
+}
+
 void DrawColoredText(
     const std::int16_t x, const std::int16_t y, const std::uint8_t renderMode,
     const std::int8_t fontType, const std::int8_t color, const std::wstring_view text,

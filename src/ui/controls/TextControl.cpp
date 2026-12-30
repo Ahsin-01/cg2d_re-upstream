@@ -38,7 +38,8 @@ void WindowElement_DrawText(const WindowElement& element, int x, int y, const UI
             std::bit_cast<std::int8_t>(std::uint8_t{0xF9}), clipping ? &bounds : nullptr);
         render::ClearTextQueueTail_456D50(3);
     } else {
-        render::DrawText2_456670(drawX, drawY, 3, font, color, data.text, 0, clipping ? &bounds : nullptr);
+        render::DrawColoredText(drawX, drawY, 3, font, color, data.text, 0,
+            std::bit_cast<std::int8_t>(std::uint8_t{0xF9}), clipping ? &bounds : nullptr);
     }
 }
 }

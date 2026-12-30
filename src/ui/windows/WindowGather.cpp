@@ -196,8 +196,8 @@ static void FishingBait_DrawItemDetails(WindowInstance& window, const world::Pla
     const bool useMemo = (item.flags & 0x100u) != 0;
     const auto& title = useMemo ? item.memo : item.name;
     const auto color = static_cast<std::int8_t>(useMemo ? 5 : (item.flags & 0x200u) >> 9);
-    const auto titleX = x + 136 - render::TextMeasure(title, 0) / 2;
-    render::DrawText_456780(titleX, y + 5, 4, 0, color, title, 0, 0);
+    const auto titleX = x + 136 - render::MeasureColoredText(title, 0) / 2;
+    render::DrawColoredText(titleX, y + 5, 4, 0, color, title, 0, 0);
     for (std::int32_t line = 0; line < 8; ++line) {
         const auto& text = item.description[page * 8 + line];
         if (!text.empty()) {

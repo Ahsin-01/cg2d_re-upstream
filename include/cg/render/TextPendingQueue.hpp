@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace cg::session { class ClientSession; }
 
@@ -62,6 +63,9 @@ void RenderTextToSurface_456D70(std::uint32_t headToken);
 
 // 与DrawColoredText共用色码分段，度量实际可见文字；供Lua文本框水平对齐。
 std::int32_t MeasureColoredText(std::wstring_view text, std::int8_t fontType);
+
+// 按可见宽度切行：色码不计宽、不会从中间拆开；后续行会补上断点处仍生效的色码，可直接交给DrawColoredText。
+std::vector<std::wstring> SplitColoredText(std::wstring_view text, std::int8_t fontType, std::int32_t maxWidth);
 
 // R06：仅显式调用方解析美元颜色标记和转义，分段沿原DrawText队列提交。
 // 可选裁剪矩形按值复制到每个分段，调用者无需延长矩形寿命。

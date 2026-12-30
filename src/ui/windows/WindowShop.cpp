@@ -3711,9 +3711,9 @@ static std::int32_t WindowShop_HandleConfirmation(WindowInstance& callbackWindow
                     4, 12, 0, buffer, 0, countFrame));
                 const auto nameFrame = static_cast<std::uint8_t>(callbackWindow.ownerSession->UiFrame().hoverFramePaletteIndex);
                 const auto nameColor = std::bit_cast<std::int8_t>(static_cast<std::uint8_t>(item.color));
-                static_cast<void>(render::DrawText_456780(
+                render::DrawColoredText(
                     static_cast<std::int16_t>(x), static_cast<std::int16_t>(y + 50),
-                    4, 12, nameColor, item.name, 0, nameFrame));
+                    4, 12, nameColor, item.name, 0, nameFrame);
             }
             static_cast<void>(cg::render::DrawGraphic(
                 x + 24, y + 24, 226, 243139, 0, &descriptor));

@@ -2188,9 +2188,9 @@ static void WindowTrade_DrawPetEquipmentRow(
     if (!name.empty()) {
         render::ClearTextQueueTail_456D50(5);
         static_cast<void>(render::DrawText_456780(0, 0, 5, 1, 0, L"", 0, 0));
-        static_cast<void>(render::DrawText_456780(
+        render::DrawColoredText(
             static_cast<std::int16_t>(x + 7), static_cast<std::int16_t>(y + 2),
-            5, 12, 0, name, 0, 0));
+            5, 12, 0, name, 0, 0);
     }
     static_cast<void>(render::DrawGraphic(x + 105, y + 8, 0xE6, 0x3B59C, 0, &descriptor));
 }

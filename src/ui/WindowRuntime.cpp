@@ -664,10 +664,12 @@ static std::int32_t WindowRuntime_AppendMouseEvents(session::ClientSession& sess
 void WindowRuntime_FillTwoTextLines(WindowTextData* const first, WindowTextData* const second, const std::wstring_view contents)
 {
     const auto font = first->style.font;
-    const auto rows = render::Font::split(contents, font, 20 * render::GetFontMetrics(font).sWidth);
-    const std::size_t prefix = rows.front().size();
-    first->text = contents.substr(0, prefix);
-    second->text = contents.substr(prefix);
+    const auto rows = render::SplitColoredText(contents, font, 20 * render::GetFontMetrics(font).sWidth);
+    first->text = rows.front();
+    second->text.clear();
+    for (std::size_t index = 1; index < rows.size(); ++index) {
+        second->text += rows[index];
+    }
 }
 
 // WSB01：原33C0/C3只返0，不读取窗口或会话；事件适配与地图逻辑共用本体。
@@ -1442,10 +1444,10 @@ static std::int32_t WindowItem_DrawTooltipLines(
     static_cast<void>(render::DrawText_456780(
         0, 0, 5, 1, 0, L"", 0, 0));
     if (title != nullptr) {
-        static_cast<void>(render::DrawText_456780(
+        render::DrawColoredText(
             std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(x + 10)),
             std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y + 10)),
-            5, 12, titleColor, title, 0, 0));
+            5, 12, titleColor, title, 0, 0);
     }
     interaction.tooltipColor = 0;
     std::int32_t lineY = 0;
