@@ -1221,6 +1221,12 @@ std::int32_t CgConnection::Impl::Initialize()
             const std::int32_t bagPage = ParseProtocolInteger_517190(arguments[3]);
             ui::WindowRuntime_SetInventoryPages(connection.Owner(), bagPages, bankPages, bagPage);
         });
+        RegisterReceive("petSIM", [](CgConnection& connection, const char*, char** const arguments) {
+            ui::WindowPetAttributes_HandleSimPacket(connection.Owner(), arguments);
+        });
+        RegisterReceive("petSIMerr", [](CgConnection& connection, const char*, char** const arguments) {
+            ui::WindowPetAttributes_HandleSimError(connection.Owner(), arguments);
+        });
         this->gameplayHandlersRegistered = true;
     }
     if (this->active) Shutdown();

@@ -879,6 +879,13 @@ void LoadTextureFromBuffer32_450400(
             == pixels.size() * sizeof(std::uint32_t);
         // 参考不以解码返回值改变上传标记；失败区域仍为清零像素。
         FillTextureBlack_451310(surface);
+        // 640144 模拟水印原图为黑底红章：加载时把纯黑底转透明，还原透明底印章叠加效果。
+        if (resource::gGraphicDataBuffer >= 0
+            && resource::gGraphicInfo[static_cast<std::uint32_t>(resource::gGraphicDataBuffer)].mapNo == 640144) {
+            for (auto& pixel : pixels) {
+                if ((pixel & 0x00FFFFFFu) == 0u) pixel = 0u;
+            }
+        }
         for (std::int32_t row = 0; row < copyHeight; ++row) {
             std::memcpy(surface->pixels.get() + row * surface->width, pixels.data() + row * copyWidth,
                 static_cast<std::size_t>(copyWidth) * sizeof(std::uint32_t));

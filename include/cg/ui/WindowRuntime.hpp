@@ -155,6 +155,10 @@ void WindowRuntime_SetInventoryPages(session::ClientSession& session,
 // 原函数：0x00471440。
 WindowInstance* WindowRuntime_Open(session::ClientSession& session, std::int32_t id); // 完整七类创建；原型表绑定仍是外部依赖。
 void WindowBigMap_Open(session::ClientSession& session); // 小地图按钮唯一入口，复用原生原型与各会话单实例生命周期。
+// 服务端 petSIM 回包：宠物模拟基础数据（名字/等级/上限/五维BP/五档位）。
+void WindowPetAttributes_HandleSimPacket(session::ClientSession& session, char** arguments);
+// 服务端 petSIMerr 回包：宠物模拟请求失败，清除等待状态。
+void WindowPetAttributes_HandleSimError(session::ClientSession& session, char** arguments);
 // 原函数：0x005342E0。
 WindowInstance* WindowProfileReply_Open(session::ClientSession& session); // DpSY回复打开窗口64，透传借用实例指针。
 // 原函数：0x00475AA0。
