@@ -453,12 +453,15 @@ static void WindowSettings_RefreshDisplayPanel(WindowInstance& callbackWindow, c
         area->width = expanded ? kTallPanelWidth + kDisplayExtraWidth : reveal;
     }
     for (auto id : {WindowSettingsElementId::ToggleScanlines, WindowSettingsElementId::TogglePlayerNames,
-                    WindowSettingsElementId::ToggleNpcNames, WindowSettingsElementId::LabelPlayerNames,
-                    WindowSettingsElementId::LabelNpcNames, WindowSettingsElementId::ToggleOtherNames,
-                    WindowSettingsElementId::LabelOtherNames, WindowSettingsElementId::LabelResolution,
+                    WindowSettingsElementId::ToggleNpcNames, WindowSettingsElementId::ToggleOtherNames,
                     WindowSettingsElementId::ValueResolution,
                     WindowSettingsElementId::ButtonResolutionDecrease, WindowSettingsElementId::ButtonResolutionIncrease}) {
         if (auto* element = callbackWindow.FindElementById(id)) element->visible = expanded;
+    }
+    // 四个项目头文字保留定义和元素，只隐藏不显示；以后需要恢复时把对应 visible 改回 expanded 即可。
+    for (auto id : {WindowSettingsElementId::LabelPlayerNames, WindowSettingsElementId::LabelNpcNames,
+                    WindowSettingsElementId::LabelOtherNames, WindowSettingsElementId::LabelResolution}) {
+        if (auto* element = callbackWindow.FindElementById(id)) element->visible = 0;
     }
     const auto mode = std::bit_cast<std::int8_t>(platform::gSupportedRenderMode);
     for (int i = 0; i < 5; ++i) {
