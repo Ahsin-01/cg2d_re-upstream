@@ -22,5 +22,7 @@ void LuaReceivePacket(cg::network::CgConnection& networkConnection, const char* 
 void LuaSendPacket(cg::network::CgConnection& networkConnection, std::string_view packet);
 void ResetAutoBattleActionRecord(session::ClientSession& session);
 void RecordAutoBattleAction(cg::network::CgConnection& networkConnection, std::string_view packet);
+// 大地图寻路：服务端 routeMAP 回包（checkMAP 请求的路线分片）。
+void HandleCopilotServerRoutePacket(session::ClientSession& session, char** arguments);
 
 } // namespace cg::script

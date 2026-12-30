@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <format>
 #include <cstdint>
 #include <cstdio>
@@ -105,6 +106,23 @@ struct CopilotState {
     int cachedMapGroup = -1;
     bool hasCachedWaypoint = false;
     std::vector<Point> autoCopilotRoute;
+    // 服务端寻路：checkMAP/routeMAP 请求与分片接收状态。
+    bool serverRoutePending = false;
+    uint64_t serverRouteRequestMs = 0;
+    int serverRouteSeq = 0;
+    int serverRouteMapId = -1;
+    int serverRouteMapFloor = -1;
+    int serverRouteMapGroup = -1;
+    Point serverRouteTarget{};
+    Point serverRouteStart{};
+    int serverRouteTotalParts = 0;
+    std::vector<std::string> serverRouteParts;
+    std::vector<Point> serverRoutePoints;
+    bool hasServerRoute = false;
+    bool serverRouteActive = false;
+    size_t serverRouteIndex = 0;
+    Point serverRouteWaitPoint{};
+    uint64_t serverRouteWaitSinceMs = 0;
 };
 
 
@@ -118,6 +136,7 @@ static void clearRecentPlayers(session::ClientSession& session);
 static void resetPlanCache(session::ClientSession& session);
 static void resetMoveProgress(session::ClientSession& session);
 static void clearCopilotRoute(session::ClientSession& session);
+static void clearServerRoute(session::ClientSession& session);
 
 static bool isCopilotSceneReady(session::ClientSession& session)
 {
@@ -140,6 +159,8 @@ static bool skipSceneNotReady(session::ClientSession& session, [[maybe_unused]] 
     resetPlanCache(session);
     resetMoveProgress(session);
     clearCopilotRoute(session);
+    // 保留服务端路线：战斗等场景未就绪期间不清空 routeMAP，战斗结束后继续沿服务端路线行走；
+    // 若期间换图，tryFollowServerRoute 的地图校验会清掉旧路线并回退客户端寻路。
     session.Lua().copilot.data->hasLastRequestedWaypoint = false;
     session.Lua().copilot.data->lastCopilotTickMs = 0;
     return true;
@@ -324,6 +345,78 @@ static void cacheCopilotRoute(session::ClientSession& session, const std::vector
     session.Lua().copilot.data->autoCopilotRoute = path;
 }
 
+// 服务端路线请求超时与单步等待地图同步的时限。
+constexpr uint64_t kServerRouteTimeoutMs = 2000;
+constexpr uint64_t kServerRouteStepWaitMs = 1500;
+// 服务端路线同方向直线段合并上限；客户端 BuildPlayerMovementPath 路径上限为100步，留余量。
+constexpr int kServerRouteStraightMaxSteps = 64;
+
+static void clearServerRouteTransfer(session::ClientSession& session)
+{
+    auto& state = *session.Lua().copilot.data;
+    state.serverRoutePending = false;
+    state.serverRouteRequestMs = 0;
+    state.serverRouteTotalParts = 0;
+    state.serverRouteParts.clear();
+}
+
+static void clearServerRoute(session::ClientSession& session)
+{
+    clearServerRouteTransfer(session);
+    auto& state = *session.Lua().copilot.data;
+    state.hasServerRoute = false;
+    state.serverRouteActive = false;
+    state.serverRoutePoints.clear();
+    state.serverRouteIndex = 0;
+    state.serverRouteWaitPoint = {};
+    state.serverRouteWaitSinceMs = 0;
+}
+
+static bool sendServerRouteRequest(session::ClientSession& session, Point target)
+{
+    auto& state = *session.Lua().copilot.data;
+    clearServerRoute(session);
+    ++state.serverRouteSeq;
+    if (state.serverRouteSeq <= 0) {
+        state.serverRouteSeq = 1;
+    }
+    state.serverRoutePending = true;
+    state.serverRouteRequestMs = nowMs();
+    state.serverRouteMapId = static_cast<int>(session.WorldScene().map.mapId);
+    state.serverRouteMapFloor = static_cast<int>(session.WorldScene().map.floor);
+    state.serverRouteMapGroup = session.WorldScene().map.cachePathKey;
+    state.serverRouteTarget = target;
+    state.serverRouteStart = {
+        static_cast<std::int32_t>(session.WorldScene().map.crypt->playerX),
+        static_cast<std::int32_t>(session.WorldScene().map.crypt->playerY)};
+    const std::string packet = std::format("checkMAP {} {} {}\n", state.serverRouteSeq, target.x, target.y);
+    const auto result = session.Connection().SendPacket(packet.data(), static_cast<std::uint32_t>(packet.size()));
+    if (result != network::SendResult::Queued) {
+        clearServerRouteTransfer(session);
+        return false;
+    }
+    return true;
+}
+
+// 切换到服务端路线时立即中止客户端当前移动，后续只按 routeMAP 走。
+static void cancelCopilotMovementForServerRoute(session::ClientSession& session)
+{
+    auto& state = *session.Lua().copilot.data;
+    auto& movement = session.WorldScene().movement;
+    movement.pathCount = 0;
+    movement.pendingDirectionCount = 0;
+    movement.pathRebuildPending = 0;
+    movement.pendingEventActive = 0;
+    movement.continuousMovementActive = 0;
+    session.WorldScene().map.crypt->moveTargetX = session.WorldScene().map.crypt->playerX;
+    session.WorldScene().map.crypt->moveTargetY = session.WorldScene().map.crypt->playerY;
+    resetPlanCache(session);
+    resetMoveProgress(session);
+    clearCopilotRoute(session);
+    state.hasLastRequestedWaypoint = false;
+    state.lastCopilotTickMs = 0;
+}
+
 static void clearRecentPlayers(session::ClientSession& session)
 {
     session.Lua().copilot.data->recentPlayerCount = 0;
@@ -398,6 +491,15 @@ static void syncVisibleCache(session::ClientSession& session)
         session.Lua().copilot.data->hasLastRequestedWaypoint = false;
         resetPlanCache(session);
         resetMoveProgress(session);
+        // 仅清掉不属于当前地图的旧服务端路线；首次进入地图时 lastMap 尚未同步，
+        // 不能把刚收到的 routeMAP 误清掉。
+        const bool serverRouteSameMap = session.Lua().copilot.data->hasServerRoute
+            && static_cast<int>(session.WorldScene().map.mapId) == session.Lua().copilot.data->serverRouteMapId
+            && static_cast<int>(session.WorldScene().map.floor) == session.Lua().copilot.data->serverRouteMapFloor
+            && session.WorldScene().map.cachePathKey == session.Lua().copilot.data->serverRouteMapGroup;
+        if (!serverRouteSameMap) {
+            clearServerRoute(session);
+        }
         session.Lua().copilot.data->lastMapId = session.WorldScene().map.mapId;
         session.Lua().copilot.data->lastMapFloor = session.WorldScene().map.floor;
         session.Lua().copilot.data->lastMapGroup = session.WorldScene().map.cachePathKey;
@@ -1405,6 +1507,105 @@ static void requestMove(session::ClientSession& session, Point target)
     session.WorldScene().movement.pathRebuildPending = 1;
 }
 
+// 按服务端返回的逐格路线行走；同方向连续直线点合并成一次 requestMove，客户端仍沿原逐格路径连续前进。
+// 有 routeMAP 时严格按路线走完，不再回退客户端自带寻路；返回 true 表示本轮已由服务端路线接管。
+static bool tryFollowServerRoute(session::ClientSession& session, Point player, Point target)
+{
+    auto& state = *session.Lua().copilot.data;
+    if (!state.hasServerRoute || !state.serverRouteActive) {
+        return false;
+    }
+    if (!samePoint(target, state.serverRouteTarget)
+        || static_cast<int>(session.WorldScene().map.mapId) != state.serverRouteMapId
+        || static_cast<int>(session.WorldScene().map.floor) != state.serverRouteMapFloor
+        || session.WorldScene().map.cachePathKey != state.serverRouteMapGroup) {
+        stopCopilot(session);
+        return true;
+    }
+    while (state.serverRouteIndex < state.serverRoutePoints.size()
+        && samePoint(player, state.serverRoutePoints[state.serverRouteIndex])) {
+        ++state.serverRouteIndex;
+    }
+    if (state.serverRouteIndex >= state.serverRoutePoints.size()) {
+        stopCopilot(session);
+        return true;
+    }
+    Point next = state.serverRoutePoints[state.serverRouteIndex];
+    int dx = next.x - player.x;
+    int dy = next.y - player.y;
+    int distance = pointDistance(player, next);
+    if (distance > 1) {
+        // 玩家被外部移动离开路线：只允许接回路线中玩家实际所在的位置，否则停止，不改用本地寻路。
+        bool recovered = false;
+        for (size_t i = state.serverRouteIndex + 1; i < state.serverRoutePoints.size(); ++i) {
+            if (samePoint(player, state.serverRoutePoints[i])) {
+                state.serverRouteIndex = i + 1;
+                recovered = true;
+                break;
+            }
+        }
+        if (!recovered || state.serverRouteIndex >= state.serverRoutePoints.size()) {
+            stopCopilot(session);
+            return true;
+        }
+        next = state.serverRoutePoints[state.serverRouteIndex];
+        dx = next.x - player.x;
+        dy = next.y - player.y;
+        distance = pointDistance(player, next);
+    }
+    if (distance != 1 || std::abs(dx) + std::abs(dy) != 1) {
+        stopCopilot(session);
+        return true;
+    }
+    if (!samePoint(next, state.serverRouteWaitPoint)) {
+        state.serverRouteWaitPoint = next;
+        state.serverRouteWaitSinceMs = nowMs();
+    }
+    // 下一格在客户端当前窗口里尚未同步为可行走时，先等待服务端 aBS 刷新地图窗口；超时停止，不改用本地寻路。
+    const int localX = next.x - session.WorldScene().map.xStart;
+    const int localY = next.y - session.WorldScene().map.yStart;
+    const int spanX = session.WorldScene().map.spanX;
+    const int spanY = session.WorldScene().map.spanY;
+    const bool inside = localX >= 0 && localY >= 0 && localX < spanX && localY < spanY;
+    const bool blocked = inside
+        && session.WorldScene().map.data.walkability[static_cast<std::size_t>(localX + localY * spanX)] == 1;
+    if (!inside || blocked) {
+        if (nowMs() - state.serverRouteWaitSinceMs < kServerRouteStepWaitMs) {
+            return true;
+        }
+        stopCopilot(session);
+        return true;
+    }
+    // 合并连续同方向的直线点，一次请求到该直线段终点，避免逐格请求之间移动队列断档导致走路一抽一抽；
+    // 原始逐格点保持不变，仍由 serverRouteIndex 与偏离恢复逻辑按整条服务端路线校验。
+    Point moveTarget = next;
+    int straightSteps = 1;
+    for (std::size_t i = state.serverRouteIndex + 1;
+         straightSteps < kServerRouteStraightMaxSteps && i < state.serverRoutePoints.size(); ++i) {
+        const Point& previous = state.serverRoutePoints[i - 1];
+        const Point& candidate = state.serverRoutePoints[i];
+        if (candidate.x - previous.x != dx || candidate.y - previous.y != dy) {
+            break;
+        }
+        const int candidateLocalX = candidate.x - session.WorldScene().map.xStart;
+        const int candidateLocalY = candidate.y - session.WorldScene().map.yStart;
+        if (candidateLocalX < 0 || candidateLocalY < 0 || candidateLocalX >= spanX || candidateLocalY >= spanY) {
+            break;
+        }
+        if (session.WorldScene().map.data.walkability[
+                static_cast<std::size_t>(candidateLocalX + candidateLocalY * spanX)] == 1) {
+            break;
+        }
+        moveTarget = candidate;
+        ++straightSteps;
+    }
+    cacheCopilotRoute(session, std::vector<Point>(
+        state.serverRoutePoints.begin() + static_cast<std::ptrdiff_t>(state.serverRouteIndex),
+        state.serverRoutePoints.end()));
+    requestMove(session, moveTarget);
+    return true;
+}
+
 static void cacheWaypoint(session::ClientSession& session, Point player, Point target, Point waypoint)
 {
     session.Lua().copilot.data->lastPlanPlayer = player;
@@ -1548,6 +1749,9 @@ static void PlanCopilot(session::ClientSession& session, int x, int y, bool rout
         // m_log_iw(L"[copilot] skip busy path=%d queue=%d moveLock=%d tileEvent=%d targetEvent=%d\n", session.WorldScene().movement.pathCount, session.WorldScene().movement.pendingDirectionCount, session.WorldScene().movement.inputBlocked, session.WorldScene().movement.transitionRequestPending, session.WorldScene().movement.directionalTransitionPending);
         return;
     }
+    if (!routeOnly && copilot_detail::tryFollowServerRoute(session, player, target)) {
+        return;
+    }
     if (copilot_detail::loadDiskMap(session) && (!copilot_detail::inDiskBounds(session, player) || !copilot_detail::inDiskBounds(session, target))) {
         copilot_detail::clearCopilotRoute(session);
         return;
@@ -1632,7 +1836,16 @@ void startCopilot(session::ClientSession& session, int x, int y)
     session.Lua().copilot.data->lastCellLogMs = 0;
     session.Lua().copilot.data->hasLastRequestedWaypoint = false;
     copilot_detail::clearCopilotRoute(session);
-    m_log_iw(L"[copilot] start target=%d,%d player=%d,%d scene=%d state=%d\n", x, y, static_cast<std::int32_t>(session.WorldScene().map.crypt->playerX), static_cast<std::int32_t>(session.WorldScene().map.crypt->playerY), session.WorldScene().sceneType, session.WorldScene().sceneState);
+    copilot_detail::clearServerRoute(session);
+    const copilot_detail::Point player{static_cast<std::int32_t>(session.WorldScene().map.crypt->playerX), static_cast<std::int32_t>(session.WorldScene().map.crypt->playerY)};
+    m_log_iw(L"[copilot] start target=%d,%d player=%d,%d scene=%d state=%d\n", x, y, player.x, player.y, session.WorldScene().sceneType, session.WorldScene().sceneState);
+    if (copilot_detail::samePoint(player, {x, y})) {
+        return;
+    }
+    // 先向服务端请求精确路线；收到 routeMAP 用服务端路线，超时无回包再回退客户端寻路。
+    if (copilot_detail::sendServerRouteRequest(session, {x, y})) {
+        return;
+    }
     PlanCopilot(session, x, y, true);
 }
 
@@ -1645,6 +1858,7 @@ void stopCopilot(session::ClientSession& session)
     copilot_detail::resetPlanCache(session);
     copilot_detail::resetMoveProgress(session);
     copilot_detail::clearCopilotRoute(session);
+    copilot_detail::clearServerRoute(session);
 }
 
 int getAutoCopliotState(session::ClientSession& session)
@@ -1686,6 +1900,14 @@ void CopilotProc(session::ClientSession& session)
         m_log_iw(L"[copilot] arrived target=%d,%d\n", session.Lua().copilot.data->copilotTarget.x, session.Lua().copilot.data->copilotTarget.y);
         stopCopilot(session);
         return;
+    }
+    if (session.Lua().copilot.data->serverRoutePending) {
+        const uint64_t routeNow = copilot_detail::nowMs();
+        if (routeNow - session.Lua().copilot.data->serverRouteRequestMs <= copilot_detail::kServerRouteTimeoutMs) {
+            return;
+        }
+        // 等待服务端回包超时：放弃服务端路线，回退客户端自带寻路。
+        copilot_detail::clearServerRoute(session);
     }
     if (session.Lua().copilot.data->hasExpectedAutoTarget && copilot_detail::samePoint(player, session.Lua().copilot.data->expectedAutoTarget)) {
         copilot_detail::resetMoveProgress(session);
@@ -1732,10 +1954,16 @@ void CopilotProc(session::ClientSession& session)
             copilot_detail::resetMoveProgress(session);
         } else if (session.Lua().copilot.data->moveCheckSawBusy || movedFromRequest > 0) {
             if (requestProgress <= 0 && movedFromRequest == 0) {
-                copilot_detail::markDynamicBlockedByMapSource(session, session.Lua().copilot.data->lastRequestedWaypoint, "stuck");
-                session.Lua().copilot.data->hasLastRequestedWaypoint = false;
-                copilot_detail::resetPlanCache(session);
-                copilot_detail::resetMoveProgress(session);
+                if (session.Lua().copilot.data->serverRouteActive) {
+                    // 有 routeMAP 时严格按路线走：单步未动只重置进度重试当前格，不改用本地寻路。
+                    session.Lua().copilot.data->hasLastRequestedWaypoint = false;
+                    copilot_detail::resetMoveProgress(session);
+                } else {
+                    copilot_detail::markDynamicBlockedByMapSource(session, session.Lua().copilot.data->lastRequestedWaypoint, "stuck");
+                    session.Lua().copilot.data->hasLastRequestedWaypoint = false;
+                    copilot_detail::resetPlanCache(session);
+                    copilot_detail::resetMoveProgress(session);
+                }
             } else if (movedFromRequest > 0 || requestProgress > 0) {
                 session.Lua().copilot.data->lastRequestPlayer = player;
                 session.Lua().copilot.data->lastRequestDistance = requestDist;
@@ -1748,6 +1976,146 @@ void CopilotProc(session::ClientSession& session)
     // m_log_iw(L"[copilot] proc player=%d,%d target=%d,%d reqDist=%d reqProgress=%d scene=%d state=%d\n", player.x, player.y,
     //     session.Lua().copilot.data->copilotTarget.x, session.Lua().copilot.data->copilotTarget.y, requestDist, requestProgress, session.WorldScene().sceneType, session.WorldScene().sceneState);
     autoCopilot(session, session.Lua().copilot.data->copilotTarget.x, session.Lua().copilot.data->copilotTarget.y);
+}
+
+// routeMAP <seq> <part> <total> <dirs>：服务端逐格方向路线（'0'上 '2'右 '4'下 '6'左），
+// 过长时按分片序号返回；'X' 表示无路线，'.' 表示起点即终点。
+void HandleCopilotServerRoutePacket(session::ClientSession& session, char** arguments)
+{
+    auto& state = *session.Lua().copilot.data;
+    if (!state.copilotEnabled || !arguments || state.serverRouteSeq <= 0) {
+        return;
+    }
+    const char* const seqArg = arguments[1];
+    const char* const partArg = arguments[2];
+    const char* const totalArg = arguments[3];
+    const char* const chunkArg = arguments[4];
+    if (!seqArg || !partArg || !totalArg) {
+        return;
+    }
+    const int seq = std::atoi(seqArg);
+    const int part = std::atoi(partArg);
+    const int total = std::atoi(totalArg);
+    if (seq != state.serverRouteSeq) {
+        return;
+    }
+    if (static_cast<int>(session.WorldScene().map.mapId) != state.serverRouteMapId
+        || static_cast<int>(session.WorldScene().map.floor) != state.serverRouteMapFloor
+        || session.WorldScene().map.cachePathKey != state.serverRouteMapGroup) {
+        copilot_detail::clearServerRoute(session);
+        return;
+    }
+    if (part <= 0 || total <= 0) {
+        // 服务端拒绝：目的地不可到达，停止寻路。
+        stopCopilot(session);
+        return;
+    }
+    const std::string chunk = chunkArg ? chunkArg : "";
+    if (total == 1 && chunk == "X") {
+        stopCopilot(session);
+        return;
+    }
+    if (total == 1 && chunk == ".") {
+        // 起点即终点：没有可走步骤，严格按服务端结论结束寻路。
+        stopCopilot(session);
+        return;
+    }
+    if (total > 1024 || part > total) {
+        copilot_detail::clearServerRoute(session);
+        return;
+    }
+    if (state.serverRouteTotalParts != total || static_cast<int>(state.serverRouteParts.size()) != total) {
+        state.serverRouteTotalParts = total;
+        state.serverRouteParts.assign(static_cast<size_t>(total), std::string{});
+    }
+    state.serverRouteParts[static_cast<size_t>(part - 1)] = chunk;
+    for (const auto& piece : state.serverRouteParts) {
+        if (piece.empty()) {
+            return;
+        }
+    }
+    std::string directions;
+    for (const auto& piece : state.serverRouteParts) {
+        directions += piece;
+    }
+    copilot_detail::Point current = state.serverRouteStart;
+    const int mapWidth = static_cast<int>(session.WorldScene().map.width);
+    const int mapHeight = static_cast<int>(session.WorldScene().map.height);
+    std::vector<copilot_detail::Point> points;
+    points.reserve(directions.size());
+    for (const char ch : directions) {
+        const int direction = ch - '0';
+        if (direction < 0 || direction > 7) {
+            copilot_detail::clearServerRoute(session);
+            return;
+        }
+        const copilot_detail::Point next{
+            current.x + copilot_detail::kNeighborOffsetsX[direction],
+            current.y + copilot_detail::kNeighborOffsetsY[direction]};
+        if (mapWidth > 0 && mapHeight > 0
+            && (next.x < 0 || next.y < 0 || next.x >= mapWidth || next.y >= mapHeight)) {
+            copilot_detail::clearServerRoute(session);
+            return;
+        }
+        current = next;
+        points.push_back(current);
+    }
+    if (points.empty()) {
+        stopCopilot(session);
+        return;
+    }
+    const copilot_detail::Point player{
+        static_cast<std::int32_t>(session.WorldScene().map.crypt->playerX),
+        static_cast<std::int32_t>(session.WorldScene().map.crypt->playerY)};
+    bool joined = false;
+    size_t startIndex = points.size();
+    if (copilot_detail::samePoint(player, state.serverRouteStart)) {
+        joined = true;
+        startIndex = 0;
+    } else {
+        for (size_t i = 0; i < points.size(); ++i) {
+            if (copilot_detail::samePoint(player, points[i])) {
+                joined = true;
+                startIndex = i + 1;
+                break;
+            }
+        }
+        if (!joined) {
+            for (size_t i = 0; i < points.size(); ++i) {
+                const int dx = points[i].x - player.x;
+                const int dy = points[i].y - player.y;
+                if (std::abs(dx) + std::abs(dy) == 1) {
+                    joined = true;
+                    startIndex = i;
+                    break;
+                }
+            }
+        }
+    }
+    if (!joined) {
+        // 内置寻路已把玩家带离原路线：中止内置移动并立即从当前位置重新请求服务端路线。
+        copilot_detail::cancelCopilotMovementForServerRoute(session);
+        static_cast<void>(copilot_detail::sendServerRouteRequest(session, state.copilotTarget));
+        return;
+    }
+    if (startIndex >= points.size()) {
+        stopCopilot(session);
+        return;
+    }
+    const copilot_detail::Point routeEnd = points.back();
+    copilot_detail::clearServerRouteTransfer(session);
+    state.hasServerRoute = true;
+    state.serverRouteActive = true;
+    state.serverRoutePoints = std::move(points);
+    state.serverRouteIndex = startIndex;
+    state.serverRouteWaitPoint = {};
+    state.serverRouteWaitSinceMs = 0;
+    state.serverRouteTarget = routeEnd;
+    state.copilotTarget = routeEnd;
+    copilot_detail::cancelCopilotMovementForServerRoute(session);
+    copilot_detail::cacheCopilotRoute(session, std::vector<copilot_detail::Point>(
+        state.serverRoutePoints.begin() + static_cast<std::ptrdiff_t>(state.serverRouteIndex),
+        state.serverRoutePoints.end()));
 }
 
 } // namespace cg::script
