@@ -3776,12 +3776,13 @@ static std::int32_t WindowShop_Draw(WindowInstance& callbackWindow, const std::i
     const std::int32_t message = shop.message;
     interaction.tooltipColor = 0;
     const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
+    const std::int32_t lineSpacing = render::GetFontMetrics(8).doubleHeight;
     for (std::int32_t row = 0; row < 4; ++row) {
         if (!line->text.empty()) {
             WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
         }
         ++line;
-        y += 10;
+        y += lineSpacing;
     }
     WindowRuntime_DrawCurrent(callbackWindow);
     return 1;

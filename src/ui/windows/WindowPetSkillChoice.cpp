@@ -1398,6 +1398,7 @@ static std::int32_t WindowPetSkillChoice_Draw(WindowInstance& callbackWindow, co
     }
     std::int32_t message = choice.message;
     interaction.tooltipColor = 0;
+    const std::int32_t lineSpacing = render::GetFontMetrics(8).doubleHeight;
     if (message >= 0) {
         for (std::int32_t row = 0; row < 2; ++row) {
             if (row != 0) {
@@ -1406,7 +1407,7 @@ static std::int32_t WindowPetSkillChoice_Draw(WindowInstance& callbackWindow, co
             WindowItem_SplitTooltipLines(
                 *callbackWindow.ownerSession,
                 x, y, 3, 8, 0, choice.skills[message].description[row], 0, 0);
-            y += 10;
+            y += lineSpacing;
         }
     } else {
         const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
@@ -1415,7 +1416,7 @@ static std::int32_t WindowPetSkillChoice_Draw(WindowInstance& callbackWindow, co
                 WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
             }
             ++line;
-            y += 10;
+            y += lineSpacing;
         }
     }
     WindowRuntime_DrawCurrent(callbackWindow);

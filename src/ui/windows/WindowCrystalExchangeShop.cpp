@@ -706,12 +706,13 @@ static std::int32_t WindowCrystalExchangeShop_Draw(WindowInstance& callbackWindo
     const std::int32_t message = crystal.message;
     interaction.tooltipColor = 0;
     const WindowDialogTextLine* line = npcLines.data() + 1 + 4 * (-1 - message);
+    const std::int32_t lineSpacing = render::GetFontMetrics(8).doubleHeight;
     for (std::int32_t row = 0; row < 4; ++row) {
         if (!line->text.empty()) {
             WindowItem_SplitTooltipLines(*callbackWindow.ownerSession, x, y, 3, 8, 0, line->text.data(), 0, 0);
         }
         ++line;
-        y += 10;
+        y += lineSpacing;
     }
     WindowCrystalExchangeShop_Refresh(callbackWindow);
     WindowRuntime_DrawCurrent(callbackWindow);
