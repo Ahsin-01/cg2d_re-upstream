@@ -9,6 +9,8 @@
 #include "../../world/PlayerState.hpp"
 #include "../../world/WorldMapState.hpp"
 #include "../../world/WorldUpdateDependencies.hpp"
+#include <algorithm>
+#include <array>
 
 namespace cg::ui {
 
@@ -359,6 +361,76 @@ static void WindowItem_TransferQuantity(
         const std::int32_t targetGroup = WindowItemSelector_ReadSelectedPet(&inventory.normalSelector) + 1;
         static_cast<void>(session.Connection().MoveItemBetweenOwnersRequest(0, source, targetGroup, target, -1));
     }
+}
+
+// 宠物装备栏位：0水晶、1防具、2項圈、3飾品1、4飾品2、5服务端未开放。
+// 物品类型与栏位的可装备关系取自 cgmsv 默认宠装位置表：
+// 56晶石→0，57饰品/61护身符→3或4，58重装/59轻装→1，60项圈→2。
+static constexpr const wchar_t* gPetEquipSlotLabels[6] {
+    L"水晶", L"防具", L"項圈", L"飾品1", L"飾品2", L"飾品3",
+};
+
+static bool WindowInventory_IsPetEquipItemType(const std::int32_t itemType) noexcept
+{
+    return itemType >= 56 && itemType <= 61;
+}
+
+// 返回双击宠装时要放入的栏位；非宠装、未打开宠物装备页或无可用栏位时返回-1。
+static std::int32_t WindowInventory_ResolvePetEquipSlot(
+    session::ClientSession& session, const std::int32_t itemType)
+{
+    auto& inventory = session.UiFrame().native.inventory;
+    const std::int8_t mode = std::bit_cast<std::int8_t>(
+        WindowRuntime_Settings(session).inventoryActorSelection);
+    if (mode <= 0) {
+        return -1;
+    }
+    const std::int32_t petIndex = WindowItemSelector_ReadSelectedPet(&inventory.normalSelector);
+    if (!world::IsValidPetIndex_51C410(petIndex)) {
+        return -1;
+    }
+    const auto& pet = (*session.WorldScene().petRecords)[petIndex];
+    if (pet.used == 0) {
+        return -1;
+    }
+    const std::int32_t slotCount = std::clamp<std::int32_t>(pet.values6D8[0], 0, 6);
+    std::array<std::int32_t, 2> candidates {-1, -1};
+    switch (itemType) {
+    case 56: candidates[0] = 0; break;
+    case 58:
+    case 59: candidates[0] = 1; break;
+    case 60: candidates[0] = 2; break;
+    case 57:
+    case 61: candidates = {3, 4}; break;
+    default: return -1;
+    }
+    std::int32_t fallback = -1;
+    for (const std::int32_t slot : candidates) {
+        if (slot < 0 || slot >= slotCount) {
+            continue;
+        }
+        if (fallback < 0) {
+            fallback = slot;
+        }
+        if (pet.items6E4[slot].used == 0) {
+            return slot;
+        }
+    }
+    // 同类栏位都已有装备时，对第一个可用栏位发起替换。
+    return fallback;
+}
+
+static void WindowInventory_DrawPetEquipSlotLabel(
+    const std::int32_t centerX, const std::int32_t centerY,
+    const wchar_t* const text, const std::int8_t color)
+{
+    constexpr std::int8_t font = 12;
+    const std::int32_t width = cg::render::TextMeasure(text, font);
+    const auto& metrics = cg::render::GetFontMetrics(font);
+    static_cast<void>(cg::render::DrawText_456780(
+        std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(centerX - width / 2)),
+        std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(centerY - metrics.sHeight / 2)),
+        3, font, color, text, 0, 0));
 }
 
 // 原函数：0x0048B930。
@@ -879,7 +951,18 @@ std::int32_t WindowInventory_HandleItems(WindowInstance& callbackWindow, const E
         && (platform::ReadSessionMouseEdgeButtons(*callbackWindow.ownerSession) & platform::LegacyMouseEdge_LDblClick) != 0) {
         if (WindowDrag_ReadFocusWindowId(*callbackWindow.ownerSession) == 14 || WindowDrag_ReadFocusWindowId(*callbackWindow.ownerSession) == 0) {
             const auto& item = callbackWindow.ownerSession->WorldScene().playerItems[hovered + 8];
-            if (item.used != 0 && (item.canUseInField & 1u) != 0) {
+            const std::int32_t petEquipSlot = (item.used != 0 && WindowInventory_IsPetEquipItemType(item.itemType))
+                ? WindowInventory_ResolvePetEquipSlot(*callbackWindow.ownerSession, item.itemType) : -1;
+            if (petEquipSlot >= 0) {
+                // 宠物装备页打开时，双击背包里的宠物装备直接穿到当前宠物对应栏位。
+                if ((world::ReadPlayerActionFlags(*callbackWindow.ownerSession) & 0x80u) == 0
+                    && world::IsObservationSceneTransitionActive_440B50(*callbackWindow.ownerSession) == 0) {
+                    inventory.currentItem = hovered + 8;
+                    WindowItem_TransferQuantity(*callbackWindow.ownerSession, 0, hovered + 8, 1, petEquipSlot);
+                    static_cast<void>(audio::PlaySe_52C450(*callbackWindow.ownerSession, 77, 320));
+                }
+                static_cast<void>(WindowDrag_ResetMouse(*callbackWindow.ownerSession));
+            } else if (item.used != 0 && (item.canUseInField & 1u) != 0) {
                 if (item.imageNo == 26569) {
                     WindowInstance* const window = currentWindow;
                     inventory.selectionMode = 1;
@@ -1027,7 +1110,7 @@ std::int32_t WindowInventory_HandleEquipment(WindowInstance& callbackWindow, con
         L"装备水晶的位置。",
     };
     static constexpr const wchar_t* petHints[] {
-        L"装备晶石的位置。",
+        L"装备水晶的位置。",
         L"装备防具的位置。",
         L"装备项圈的位置。",
         L"装备饰品的位置。",
@@ -1229,6 +1312,35 @@ std::int32_t WindowInventory_HandleEquipment(WindowInstance& callbackWindow, con
             static_cast<void>(cg::render::DrawGraphic(x, y, 223, record.imageNo, 0, &dimmed));
         } else {
             static_cast<void>(cg::render::DrawGraphic(x, y, 223, record.imageNo, 0, &descriptor));
+        }
+    }
+    // 宠物装备页：空栏位内显示该位置可装备的种类；服务端未开放的栏位标注“未開放”。
+    const std::int8_t selectorMode = std::bit_cast<std::int8_t>(
+        WindowRuntime_Settings(*callbackWindow.ownerSession).inventoryActorSelection);
+    if (selectorMode > 0) {
+        const std::int32_t petIndex = WindowItemSelector_ReadSelectedPet(&inventory.normalSelector);
+        if (world::IsValidPetIndex_51C410(petIndex)) {
+            const auto& pet = (*callbackWindow.ownerSession->WorldScene().petRecords)[petIndex];
+            const std::int32_t slotCount = pet.used != 0
+                ? std::clamp<std::int32_t>(pet.values6D8[0], 0, 6) : 0;
+            if (slotCount > 0) {
+                for (std::int32_t position = 0; position < 6; ++position) {
+                    const bool enabled = position < slotCount;
+                    if (enabled && items[position].used != 0) {
+                        continue;
+                    }
+                    const std::int32_t x = WindowItemSelector_ReadScreenX(&callbackWindow, &inventory.normalSelector, index, position, 0);
+                    const std::int32_t y = WindowItemSelector_ReadScreenY(&callbackWindow, &inventory.normalSelector, index, position, 0);
+                    if (x == -1 || y == -1) {
+                        continue;
+                    }
+                    if (enabled) {
+                        WindowInventory_DrawPetEquipSlotLabel(x, y, gPetEquipSlotLabels[position], 140);
+                    } else {
+                        WindowInventory_DrawPetEquipSlotLabel(x, y, L"未開放", 140);
+                    }
+                }
+            }
         }
     }
     return consumed;

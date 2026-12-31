@@ -1894,7 +1894,7 @@ static void WindowItemSelector_RefreshPetHeader(session::ClientSession& session,
     }
     if (auto* const weightElement = state->elements00[8].get()) {
         auto* const weightData = weightElement->data.text;
-        cg::text::FormatTo(weightData->text, L"负重:{:3}/{:3}", pet->values6D8[1], pet->values6D8[2]);
+        cg::text::FormatTo(weightData->text, L"負重:{:3}/{:3}", pet->values6D8[1], pet->values6D8[2]);
         if (panelElement) {
             const auto font = weightData->style.font;
             const auto width = cg::render::TextMeasure(weightData->text, font);

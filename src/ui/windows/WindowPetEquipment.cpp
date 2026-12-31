@@ -33,6 +33,7 @@ enum class WindowPetEquipmentElementId : ElementId {
     Frame = 23,
     Panel = 24,
     SideArea = 25,
+    Weight = 26,
     TabEquipment = 67,
 };
 
@@ -59,17 +60,20 @@ WindowGraphicData gPetEquipmentPageGraphic {244474, 0, 0, 0, 0, 0xFFFFFFFFu};
 static WindowGraphicData gPetEquipmentActivePageGraphic {244475, 0, 0, 0, 0, 0xFFFFFFFFu};
 static WindowTextPrototype gPetEquipmentName {{0, 12, 0, 0}, L""};
 static WindowTextPrototype gPetEquipmentNumber {{0, 12, 0, 0}, L"1/5"};
+static WindowTextPrototype gPetEquipmentWeight {{0, 12, 0, 0}, L""};
 // 本页只展示原槽0～4，饰品3（槽5）不参与绘制或命中。
 static WindowTextPrototype gPetEquipmentLabels[] {
-    {{0, 12, 0, 0}, L"晶石"},
+    {{0, 12, 0, 0}, L"水晶"},
     {{0, 12, 0, 0}, L"防具"},
-    {{0, 12, 0, 0}, L"项圈"},
-    {{0, 12, 0, 0}, L"饰品1"},
-    {{0, 12, 0, 0}, L"饰品2"},
+    {{0, 12, 0, 0}, L"項圈"},
+    {{0, 12, 0, 0}, L"飾品1"},
+    {{0, 12, 0, 0}, L"飾品2"},
 };
 
 static WindowElementPrototype gPetEquipmentElements[] {
     {WindowElementType_Text, 49, 31, 147, 16, 1, {.text = &gPetEquipmentName}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowPetEquipmentElementId::Name)},
+    // 装备页负重显示：元素坐标 (120, 230)，紧跟宠物名字后与名字同一层，显示当前宠物负重（負重: 当前/上限）。
+    {WindowElementType_Text, 120, 230, 120, 16, 1, {.text = &gPetEquipmentWeight}, &WindowElement_NoOp, -1, static_cast<ElementId>(WindowPetEquipmentElementId::Weight)},
     {WindowElementType_Graphic, 225, 9, 12, 12, 1, {.graphic = &gWindowGraphic565638}, &WindowRuntime_ButtonClose, -1, static_cast<ElementId>(WindowPetEquipmentElementId::ButtonClose)},
     {WindowElementType_Graphic, 27, 275, 35, 25, 1, {.graphic = &gWindowGraphic5656B0}, &WindowPetDetail_SwitchPage, -1, static_cast<ElementId>(WindowPetEquipmentElementId::TabStatus)},
     {WindowElementType_Graphic, 80, 275, 35, 25, 1, {.graphic = &gWindowGraphic5656C8}, &WindowPetDetail_SwitchPage, -1, static_cast<ElementId>(WindowPetEquipmentElementId::TabAttributes)},
@@ -114,6 +118,7 @@ static std::int32_t WindowPetEquipment_Update(WindowInstance& callbackWindow, co
             if (element->type != WindowElementType_Text) continue;
             element->data.text->layout = WindowTextLayout::Box;
             element->data.text->align = element->elementId == static_cast<ElementId>(WindowPetEquipmentElementId::NameLabel)
+                || element->elementId == static_cast<ElementId>(WindowPetEquipmentElementId::Weight)
                 ? WindowTextAlign::Left : WindowTextAlign::Center;
         }
         for (std::int32_t slot = 0; slot < static_cast<std::int32_t>(std::size(gPetEquipmentLabels)); ++slot) {
@@ -151,6 +156,9 @@ static std::int32_t WindowPetEquipment_Update(WindowInstance& callbackWindow, co
     }
     if (auto* const element = window->FindElementById(WindowPetEquipmentElementId::PetNumber)) {
         element->data.text->text = std::format(L"{}/5", business.selectedPetCC3E5C + 1);
+    }
+    if (auto* const element = window->FindElementById(WindowPetEquipmentElementId::Weight)) {
+        element->data.text->text = std::format(L"負重:{:3}/{:3}", pet.values6D8[1], pet.values6D8[2]);
     }
     return 1;
 }
